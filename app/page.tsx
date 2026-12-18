@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import AuthButton from '@/components/AuthButton';
 
 interface FeedItem {
   title: string;
@@ -99,8 +100,14 @@ export default function Home() {
 
   return (
     <main style={{ padding: '1rem', maxWidth: '1200px', margin: '0 auto' }}>
-      <h1 className="md-typescale-headline-medium">一手信源仪表盘</h1>
-      <p>多方向实时一手新闻 · 核心观点提炼 · 原始链接</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+        <div>
+          <h1 className="md-typescale-headline-medium" style={{ margin: 0 }}>一手信源仪表盘</h1>
+          <p style={{ margin: '0.25rem 0 0' }}>多方向实时一手新闻 · 核心观点提炼 · 原始链接</p>
+        </div>
+        <AuthButton />
+      </div>
+
       <p style={{ fontSize: '0.9rem', opacity: 0.8 }}>
         {loading
           ? '正在抓取实时 RSS 数据...'
@@ -245,12 +252,6 @@ export default function Home() {
           </md-card>
         ))}
       </div>
-
-      <section style={{ marginTop: '2.5rem' }}>
-        <h2>下一步：邮箱登录与订阅</h2>
-        <p>即将集成魔法链接登录与方向订阅。</p>
-        <md-filled-button disabled>登录 / 订阅（即将开放）</md-filled-button>
-      </section>
     </main>
   );
 }
