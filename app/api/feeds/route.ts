@@ -24,11 +24,17 @@ interface FeedItem {
   language: 'en' | 'zh';
 }
 
+interface SourceResult {
+  sourceId: string;
+  items: FeedItem[];
+  ok: boolean;
+}
+
 export async function GET() {
   const sourcesWithRss = sources.filter((s) => s.rss);
 
   const results = await Promise.allSettled(
-    sourcesWithRss.map(async (source) => {
+    sourcesWithRss.map(async (source): Promise<SourceResult> => {
       try {
         const feed = await parser.parseURL(source.rss!);
         const items: FeedItem[] = (feed.items || [])
@@ -46,14 +52,17 @@ export async function GET() {
         return { sourceId: source.id, items, ok: true };
       } catch (err) {
         console.error(`RSS fetch failed for ${source.name}:`, err);
-        return { sourceId: source.id, items: [] as FeedItem[], ok: false };
+        return { sourceId: source.id, items: [], ok: false };
       }
     })
   );
 
-  const allItems: FeedItem[] = results
-    .filter((r): r is PromiseFulfilledResult<{ items: FeedItem[] }> => r.status === 'fulfilled')
-    .flatMap((r) => r.value.items);
+  const allItems: FeedItem[] = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      allItems.push(...result.value.items);
+    }
+  }
 
   allItems.sort((a, b) => {
     const ta = a.pubDate ? new Date(a.pubDate).getTime() : 0;
