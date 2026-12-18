@@ -11,14 +11,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="zh-CN">
       <head>
         <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
-        <script type="importmap">
-          {{
-            "imports": {{
-              "@material/web/": "https://esm.run/@material/web/"
-            }}
+        <script
+          type="importmap"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              imports: {
+                "@material/web/": "https://esm.run/@material/web/",
+              },
+            }),
           }}
-        </script>
-        <script type="module" src="https://esm.run/@material/web/all.js"></script>
+        />
+        <script type="module" src="https://esm.run/@material/web/all.js" async></script>
       </head>
       <body>{children}</body>
     </html>
