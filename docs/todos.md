@@ -46,21 +46,21 @@
 
 ### 优先级中
 
-- [ ] **扩展信源列表**
-  - 国际通讯社（Reuters、AP 等）
-  - 中国/官方源
-  - AI 一手（OpenAI、DeepMind、Anthropic 等）
-  - 投资/市场信源
-  - 科技/开发者信源（Hacker News、arXiv 等）
+- [x] **扩展信源列表**
+  - 国际通讯社（Reuters、AP、BBC 等）
+  - 中国/官方源（新华社、中国新闻网、CGTN）
+  - AI 一手（OpenAI、DeepMind、Anthropic、Meta AI 等）
+  - 投资/市场信源（CNBC、Yahoo Finance、FT 代理）
+  - 科技/开发者信源（Hacker News、arXiv、GitHub Blog 等）
 
-- [ ] **多栏/分类展示**
+- [x] **多栏/分类展示**
   - 按方向分组展示
-  - 支持筛选、搜索、置顶/收藏
+  - 支持筛选、搜索、置顶/收藏（localStorage）
 
-- [ ] **性能与现代化优化**
-  - 遵循 Core Web Vitals
-  - 渐进式增强、可访问性、深色模式完善
-  - PWA 支持（可选）
+- [x] **性能与现代化优化**
+  - 遵循 Core Web Vitals（轻量、无重型依赖）
+  - 渐进式增强、可访问性（焦点、标签、aria）、深色模式完善
+  - PWA 支持（基础 manifest + theme-color）
 
 ### 优先级低 / 后续
 
