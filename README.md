@@ -6,6 +6,8 @@
 - 使用 Material Design 3 (@material/web)
 - 支持邮箱登录与订阅（开发中）
 
+线上地址：https://primary-sources-dashboard.vercel.app
+
 ## 开发
 
 ```bash
@@ -20,5 +22,9 @@ npm run dev
 - AI 一手（OpenAI、DeepMind 等）
 - 投资/市场
 - 科技/开发者
+
+## 文档
+
+- [代办事项与项目计划](docs/todos.md)
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard
