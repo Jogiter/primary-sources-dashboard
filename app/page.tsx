@@ -1,15 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
-
 export default function Home() {
-  useEffect(() => {
-    // Ensure Material Web components are available
-    if (typeof window !== 'undefined') {
-      import('@material/web/all.js').catch(console.error);
-    }
-  }, []);
-
   const sampleSources = [
     { category: 'AI一手', title: 'OpenAI News', core: ['新模型发布更新', '安全研究进展'], link: 'https://openai.com/news', source: 'OpenAI' },
     { category: '国际通讯社', title: 'Reuters Top', core: ['全球事件实时报道', '金融与地缘'], link: 'https://www.reuters.com', source: 'Reuters' },
