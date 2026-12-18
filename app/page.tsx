@@ -8,6 +8,7 @@ interface FeedItem {
   pubDate: string | null;
   contentSnippet: string;
   coreView: string;
+  aiGenerated?: boolean;
   sourceId: string;
   sourceName: string;
   category: string;
@@ -19,6 +20,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [aiEnabled, setAiEnabled] = useState(false);
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export default function Home() {
         const data = await res.json();
         setItems(data.items || []);
         setFetchedAt(data.fetchedAt || null);
+        setAiEnabled(!!data.aiEnabled);
       } catch (err) {
         console.error(err);
         setError('抓取实时信源失败，请稍后刷新重试。');
@@ -102,7 +105,7 @@ export default function Home() {
         {loading
           ? '正在抓取实时 RSS 数据...'
           : fetchedAt
-          ? `已更新：${new Date(fetchedAt).toLocaleString('zh-CN')} · 共 ${items.length} 条`
+          ? `已更新：${new Date(fetchedAt).toLocaleString('zh-CN')} · 共 ${items.length} 条${aiEnabled ? ' · AI 提炼已启用' : ''}`
           : '实时信源已接入'}
       </p>
 
@@ -205,6 +208,11 @@ export default function Home() {
             <div slot="subhead" style={{ marginTop: '0.25rem', fontSize: '0.85rem', opacity: 0.85 }}>
               {item.sourceName} · {item.category} · {item.language === 'zh' ? '中文' : 'EN'}
               {item.pubDate && ` · ${formatDate(item.pubDate)}`}
+              {item.aiGenerated && (
+                <span style={{ marginLeft: '0.4rem', padding: '0.1rem 0.4rem', borderRadius: '4px', background: 'var(--md-sys-color-primary-container)', fontSize: '0.7rem' }}>
+                  AI
+                </span>
+              )}
             </div>
 
             {item.coreView && (
@@ -223,7 +231,7 @@ export default function Home() {
               </div>
             )}
 
-            {item.contentSnippet && item.contentSnippet !== item.coreView.replace(/^(核心观点：|Core view: )/, '') && (
+            {item.contentSnippet && (
               <div style={{ margin: '0.5rem 0', fontSize: '0.85rem', opacity: 0.75, lineHeight: 1.4 }}>
                 {item.contentSnippet.slice(0, 140)}{item.contentSnippet.length > 140 ? '…' : ''}
               </div>

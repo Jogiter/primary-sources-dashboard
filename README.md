@@ -15,6 +15,15 @@ npm install
 npm run dev
 ```
 
+## AI 核心观点提炼（Grok / xAI）
+
+已预设支持。在 Vercel 项目 **Settings → Environment Variables** 中添加：
+
+- `XAI_API_KEY`：你的 xAI API Key
+- `XAI_MODEL`（可选）：默认 `grok-4.7`
+
+设置后重新部署即可启用。无 Key 时自动使用本地规则提炼。
+
 ## 信源方向
 
 - 国际通讯社
