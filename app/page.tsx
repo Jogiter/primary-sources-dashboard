@@ -1,9 +1,24 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { sources, Source } from '@/lib/sources';
+
+interface FeedItem {
+  title: string;
+  link: string;
+  pubDate: string | null;
+  contentSnippet: string;
+  sourceId: string;
+  sourceName: string;
+  category: string;
+  language: 'en' | 'zh';
+}
 
 export default function Home() {
+  const [items, setItems] = useState<FeedItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -18,54 +33,89 @@ export default function Home() {
     localStorage.setItem('source-favorites', JSON.stringify(favorites));
   }, [favorites]);
 
-  const categories = useMemo(() => {
-    const cats = new Set(sources.map(s => s.category));
-    return Array.from(cats);
+  useEffect(() => {
+    async function loadFeeds() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await fetch('/api/feeds');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        setItems(data.items || []);
+        setFetchedAt(data.fetchedAt || null);
+      } catch (err) {
+        console.error(err);
+        setError('抓取实时信源失败，请稍后刷新重试。');
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadFeeds();
   }, []);
 
+  const categories = useMemo(() => {
+    const cats = new Set(items.map((i) => i.category));
+    return Array.from(cats).sort();
+  }, [items]);
+
   const filtered = useMemo(() => {
-    return sources.filter(s => {
-      const matchesSearch = !search || 
-        s.name.toLowerCase().includes(search.toLowerCase()) ||
-        s.category.toLowerCase().includes(search.toLowerCase()) ||
-        (s.description && s.description.toLowerCase().includes(search.toLowerCase()));
-      const matchesCategory = !selectedCategory || s.category === selectedCategory;
-      const matchesFav = !showOnlyFavorites || favorites.includes(s.id);
+    return items.filter((item) => {
+      const matchesSearch =
+        !search ||
+        item.title.toLowerCase().includes(search.toLowerCase()) ||
+        item.sourceName.toLowerCase().includes(search.toLowerCase()) ||
+        item.category.toLowerCase().includes(search.toLowerCase()) ||
+        item.contentSnippet.toLowerCase().includes(search.toLowerCase());
+      const matchesCategory = !selectedCategory || item.category === selectedCategory;
+      const matchesFav = !showOnlyFavorites || favorites.includes(item.sourceId);
       return matchesSearch && matchesCategory && matchesFav;
     });
-  }, [search, selectedCategory, showOnlyFavorites, favorites]);
+  }, [items, search, selectedCategory, showOnlyFavorites, favorites]);
 
-  const toggleFavorite = (id: string) => {
-    setFavorites(prev => 
-      prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id]
+  const toggleFavorite = (sourceId: string) => {
+    setFavorites((prev) =>
+      prev.includes(sourceId) ? prev.filter((f) => f !== sourceId) : [...prev, sourceId]
     );
   };
 
-  const grouped = useMemo(() => {
-    const groups: Record<string, Source[]> = {};
-    filtered.forEach(s => {
-      if (!groups[s.category]) groups[s.category] = [];
-      groups[s.category].push(s);
-    });
-    return groups;
-  }, [filtered]);
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return '';
+    try {
+      return new Date(dateStr).toLocaleString('zh-CN', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return dateStr;
+    }
+  };
 
   return (
     <main style={{ padding: '1rem', maxWidth: '1200px', margin: '0 auto' }}>
       <h1 className="md-typescale-headline-medium">一手信源仪表盘</h1>
       <p>多方向实时一手新闻 · 核心观点提炼 · 原始链接</p>
       <p style={{ fontSize: '0.9rem', opacity: 0.8 }}>
-        当前展示扩展后的信源列表（实时抓取与 AI 提炼即将上线）。支持搜索、分类筛选与收藏。
+        {loading
+          ? '正在抓取实时 RSS 数据...'
+          : fetchedAt
+          ? `已更新：${new Date(fetchedAt).toLocaleString('zh-CN')} · 共 ${items.length} 条`
+          : '实时信源已接入'}
       </p>
 
+      {error && (
+        <p style={{ color: '#d32f2f', margin: '1rem 0' }}>{error}</p>
+      )}
+
       <div style={{ margin: '1.5rem 0', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
-        <label htmlFor="search" style={{ position: 'absolute', left: '-9999px' }}>搜索信源</label>
+        <label htmlFor="search" style={{ position: 'absolute', left: '-9999px' }}>搜索新闻</label>
         <input
           id="search"
           type="search"
-          placeholder="搜索信源名称、分类或描述..."
+          placeholder="搜索标题、来源、分类或摘要..."
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={(e) => setSearch(e.target.value)}
           style={{
             padding: '0.5rem 0.75rem',
             borderRadius: '8px',
@@ -75,7 +125,7 @@ export default function Home() {
             background: 'var(--md-sys-color-surface)',
             color: 'var(--md-sys-color-on-surface)',
           }}
-          aria-label="搜索信源"
+          aria-label="搜索新闻"
         />
 
         <button
@@ -90,7 +140,7 @@ export default function Home() {
           }}
           aria-pressed={showOnlyFavorites}
         >
-          {showOnlyFavorites ? '只看收藏' : '收藏筛选'}
+          {showOnlyFavorites ? '只看收藏来源' : '收藏筛选'}
         </button>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -107,7 +157,7 @@ export default function Home() {
           >
             全部
           </button>
-          {categories.map(cat => (
+          {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(selectedCategory === cat ? null : cat)}
@@ -126,51 +176,52 @@ export default function Home() {
         </div>
       </div>
 
-      {Object.keys(grouped).length === 0 && (
-        <p>没有匹配的信源。</p>
-      )}
+      {loading && <p>加载中，请稍候...</p>}
 
-      {Object.entries(grouped).map(([category, items]) => (
-        <section key={category} style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>{category}</h2>
-          <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-            {items.map(item => (
-              <md-card key={item.id} style={{ padding: '1rem' }}>
-                <div slot="headline" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>{item.name}</span>
-                  <button
-                    onClick={() => toggleFavorite(item.id)}
-                    aria-label={favorites.includes(item.id) ? '取消收藏' : '收藏'}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '1.25rem',
-                      cursor: 'pointer',
-                      color: favorites.includes(item.id) ? '#e91e63' : 'inherit',
-                    }}
-                  >
-                    {favorites.includes(item.id) ? '★' : '☆'}
-                  </button>
-                </div>
-                <div slot="subhead">{item.language === 'zh' ? '中文' : '英文'} · {item.description || item.category}</div>
-                <div style={{ margin: '0.75rem 0', fontSize: '0.9rem' }}>
-                  实时条目与核心观点将在下一阶段从 RSS 抓取并 AI 提炼。
-                </div>
-                <div slot="actions" style={{ display: 'flex', gap: '0.5rem' }}>
-                  <md-text-button href={item.url} target="_blank" rel="noopener noreferrer">查看官网</md-text-button>
-                  {item.rss && (
-                    <md-text-button href={item.rss} target="_blank" rel="noopener noreferrer">RSS</md-text-button>
-                  )}
-                </div>
-              </md-card>
-            ))}
-          </div>
-        </section>
-      ))}
+      {!loading && filtered.length === 0 && <p>没有匹配的新闻条目。</p>}
 
-      <section style={{ marginTop: '2rem' }}>
-        <h2>下一步：邮箱登录与订阅</h2>
-        <p>即将集成魔法链接登录与方向订阅。</p>
+      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
+        {filtered.map((item, idx) => (
+          <md-card key={`${item.sourceId}-${idx}-${item.link}`} style={{ padding: '1rem' }}>
+            <div slot="headline" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+              <span style={{ fontWeight: 500 }}>{item.title}</span>
+              <button
+                onClick={() => toggleFavorite(item.sourceId)}
+                aria-label={favorites.includes(item.sourceId) ? '取消收藏来源' : '收藏来源'}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '1.25rem',
+                  cursor: 'pointer',
+                  color: favorites.includes(item.sourceId) ? '#e91e63' : 'inherit',
+                  flexShrink: 0,
+                }}
+              >
+                {favorites.includes(item.sourceId) ? '★' : '☆'}
+              </button>
+            </div>
+            <div slot="subhead" style={{ marginTop: '0.25rem', fontSize: '0.85rem', opacity: 0.85 }}>
+              {item.sourceName} · {item.category} · {item.language === 'zh' ? '中文' : 'EN'}
+              {item.pubDate && ` · ${formatDate(item.pubDate)}`}
+            </div>
+            {item.contentSnippet && (
+              <div style={{ margin: '0.75rem 0', fontSize: '0.9rem', lineHeight: 1.45 }}>
+                {item.contentSnippet}
+                {item.contentSnippet.length >= 270 ? '…' : ''}
+              </div>
+            )}
+            <div slot="actions" style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+              <md-text-button href={item.link} target="_blank" rel="noopener noreferrer">
+                阅读原文
+              </md-text-button>
+            </div>
+          </md-card>
+        ))}
+      </div>
+
+      <section style={{ marginTop: '2.5rem' }}>
+        <h2>下一步：核心观点提炼</h2>
+        <p>即将对每条新闻调用 AI 生成简洁核心观点（中英文）。</p>
         <md-filled-button disabled>登录 / 订阅（即将开放）</md-filled-button>
       </section>
     </main>
