@@ -7,6 +7,7 @@ interface FeedItem {
   link: string;
   pubDate: string | null;
   contentSnippet: string;
+  coreView: string;
   sourceId: string;
   sourceName: string;
   category: string;
@@ -65,7 +66,8 @@ export default function Home() {
         item.title.toLowerCase().includes(search.toLowerCase()) ||
         item.sourceName.toLowerCase().includes(search.toLowerCase()) ||
         item.category.toLowerCase().includes(search.toLowerCase()) ||
-        item.contentSnippet.toLowerCase().includes(search.toLowerCase());
+        item.contentSnippet.toLowerCase().includes(search.toLowerCase()) ||
+        (item.coreView && item.coreView.toLowerCase().includes(search.toLowerCase()));
       const matchesCategory = !selectedCategory || item.category === selectedCategory;
       const matchesFav = !showOnlyFavorites || favorites.includes(item.sourceId);
       return matchesSearch && matchesCategory && matchesFav;
@@ -113,7 +115,7 @@ export default function Home() {
         <input
           id="search"
           type="search"
-          placeholder="搜索标题、来源、分类或摘要..."
+          placeholder="搜索标题、来源、分类或核心观点..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           style={{
@@ -204,12 +206,29 @@ export default function Home() {
               {item.sourceName} · {item.category} · {item.language === 'zh' ? '中文' : 'EN'}
               {item.pubDate && ` · ${formatDate(item.pubDate)}`}
             </div>
-            {item.contentSnippet && (
-              <div style={{ margin: '0.75rem 0', fontSize: '0.9rem', lineHeight: 1.45 }}>
-                {item.contentSnippet}
-                {item.contentSnippet.length >= 270 ? '…' : ''}
+
+            {item.coreView && (
+              <div
+                style={{
+                  margin: '0.75rem 0',
+                  padding: '0.6rem 0.75rem',
+                  background: 'var(--md-sys-color-surface-container)',
+                  borderRadius: '8px',
+                  fontSize: '0.9rem',
+                  lineHeight: 1.45,
+                  borderLeft: '3px solid var(--md-sys-color-primary)',
+                }}
+              >
+                {item.coreView}
               </div>
             )}
+
+            {item.contentSnippet && item.contentSnippet !== item.coreView.replace(/^(核心观点：|Core view: )/, '') && (
+              <div style={{ margin: '0.5rem 0', fontSize: '0.85rem', opacity: 0.75, lineHeight: 1.4 }}>
+                {item.contentSnippet.slice(0, 140)}{item.contentSnippet.length > 140 ? '…' : ''}
+              </div>
+            )}
+
             <div slot="actions" style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
               <md-text-button href={item.link} target="_blank" rel="noopener noreferrer">
                 阅读原文
@@ -220,8 +239,8 @@ export default function Home() {
       </div>
 
       <section style={{ marginTop: '2.5rem' }}>
-        <h2>下一步：核心观点提炼</h2>
-        <p>即将对每条新闻调用 AI 生成简洁核心观点（中英文）。</p>
+        <h2>下一步：邮箱登录与订阅</h2>
+        <p>即将集成魔法链接登录与方向订阅。</p>
         <md-filled-button disabled>登录 / 订阅（即将开放）</md-filled-button>
       </section>
     </main>

@@ -18,6 +18,7 @@ interface FeedItem {
   link: string;
   pubDate: string | null;
   contentSnippet: string;
+  coreView: string;
   sourceId: string;
   sourceName: string;
   category: string;
@@ -30,6 +31,33 @@ interface SourceResult {
   ok: boolean;
 }
 
+/**
+ * Lightweight local core viewpoint extractor.
+ * Produces a concise 1-sentence core view from title + snippet.
+ * Can be replaced later with real LLM (env var gated).
+ */
+function extractCoreView(title: string, snippet: string, language: 'en' | 'zh'): string {
+  const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+  const t = clean(title);
+  const sn = clean(snippet);
+
+  if (!sn) return language === 'zh' ? `核心：${t}` : `Core: ${t}`;
+
+  // Prefer first meaningful sentence from snippet, fall back to truncated snippet
+  const sentences = sn.split(/(?<=[.!?\u3002\uff01\uff1f])\s+/);
+  let core = sentences[0] || sn;
+
+  if (core.length > 160) {
+    core = core.slice(0, 150).trim() + (language === 'zh' ? '…' : '...');
+  }
+
+  // Prefix for clarity
+  if (language === 'zh') {
+    return `核心观点：${core}`;
+  }
+  return `Core view: ${core}`;
+}
+
 export async function GET() {
   const sourcesWithRss = sources.filter((s) => s.rss);
 
@@ -39,16 +67,25 @@ export async function GET() {
         const feed = await parser.parseURL(source.rss!);
         const items: FeedItem[] = (feed.items || [])
           .slice(0, 6)
-          .map((item) => ({
-            title: item.title?.trim() || 'Untitled',
-            link: item.link || source.url,
-            pubDate: item.pubDate || item.isoDate || null,
-            contentSnippet: (item.contentSnippet || item.content || item.summary || '').replace(/<[^>]*>/g, '').slice(0, 280),
-            sourceId: source.id,
-            sourceName: source.name,
-            category: source.category,
-            language: source.language,
-          }));
+          .map((item) => {
+            const title = item.title?.trim() || 'Untitled';
+            const contentSnippet = (item.contentSnippet || item.content || item.summary || '')
+              .replace(/<[^>]*>/g, '')
+              .slice(0, 280);
+            const language = source.language;
+
+            return {
+              title,
+              link: item.link || source.url,
+              pubDate: item.pubDate || item.isoDate || null,
+              contentSnippet,
+              coreView: extractCoreView(title, contentSnippet, language),
+              sourceId: source.id,
+              sourceName: source.name,
+              category: source.category,
+              language,
+            };
+          });
         return { sourceId: source.id, items, ok: true };
       } catch (err) {
         console.error(`RSS fetch failed for ${source.name}:`, err);
