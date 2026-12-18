@@ -15,6 +15,17 @@ npm install
 npm run dev
 ```
 
+## 邮箱登录（Supabase Auth 魔法链接）
+
+已预置脚手架。启用步骤：
+
+1. 在 [supabase.com](https://supabase.com) 创建免费项目
+2. 在 Authentication → Providers 中开启 Email（确保 Magic Link 已启用）
+3. 在 Vercel 项目 **Settings → Environment Variables** 添加：
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+4. 重新部署
+
 ## AI 核心观点提炼（Grok / xAI）
 
 已预设支持。在 Vercel 项目 **Settings → Environment Variables** 中添加：

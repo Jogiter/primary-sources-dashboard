@@ -23,6 +23,7 @@
 - [x] 构建类型修复与线上可访问
 - [x] **真实 RSS / 数据抓取管道**（API Route `/api/feeds` + 前端实时渲染）
 - [x] **核心观点提炼**（支持 Grok / xAI 真实文章阅读提炼 + 本地降级）
+- [x] **邮箱登录**（Supabase Auth 魔法链接脚手架，待配置环境变量）
 
 ## 待办事项
 
@@ -39,10 +40,10 @@
   - 结果随 feeds API 缓存（10 分钟）
   - 前端卡片显示 AI 标记
 
-- [ ] **邮箱登录**
-  - 集成魔法链接（Magic Link）登录
-  - 推荐 Supabase Auth 或类似方案
-  - 登录态保存用户偏好（关注方向、阅读记录）
+- [x] **邮箱登录**
+  - 集成魔法链接（Magic Link）登录（Supabase Auth）
+  - 登录态可用于后续保存用户偏好（关注方向、阅读记录）
+  - 需在 Vercel 配置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
 - [ ] **订阅功能**
   - 用户可选择方向订阅
@@ -81,6 +82,6 @@
 
 ## 下一步建议
 
-1. 在 Vercel 项目 Environment Variables 中设置 `XAI_API_KEY`（可选 `XAI_MODEL`，默认 `grok-4.7`）后重新部署，即可启用真实 AI 提炼
-2. 加入邮箱登录原型（Supabase Auth 或类似）
-3. 订阅与通知
+1. 创建 Supabase 项目，在 Vercel 设置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`，并在 Supabase 开启 Email Auth（Magic Link）
+2. 在 Vercel 设置 `XAI_API_KEY` 启用真实 AI 提炼
+3. 实现订阅与通知
