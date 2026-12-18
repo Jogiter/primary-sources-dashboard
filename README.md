@@ -33,6 +33,8 @@ npm run dev
 
 ## 文档
 
+- [Agent 偏好与规则](AGENTS.md)
+- [Agent 反馈与学习日志](FEEDBACK.md)
 - [设置指南（AI Key + Supabase）](docs/setup-guide.md)
 - [代办事项与项目计划](docs/todos.md)
 

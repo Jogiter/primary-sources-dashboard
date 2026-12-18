@@ -80,6 +80,8 @@
 - 信源配置：`lib/sources.ts`
 - RSS API：`app/api/feeds/route.ts`
 - **设置指南（AI Key + Supabase）**：`docs/setup-guide.md`
+- **Agent 偏好与规则**：`AGENTS.md`
+- **Agent 反馈与学习日志**：`FEEDBACK.md`
 
 ## 下一步建议
 
