@@ -79,9 +79,10 @@
 - 建站方案详细文档（早期输出）：可参考对话中生成的「一手信源仪表盘建站方案」
 - 信源配置：`lib/sources.ts`
 - RSS API：`app/api/feeds/route.ts`
+- **设置指南（AI Key + Supabase）**：`docs/setup-guide.md`
 
 ## 下一步建议
 
-1. 创建 Supabase 项目，在 Vercel 设置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`，并在 Supabase 开启 Email Auth（Magic Link）
-2. 在 Vercel 设置 `XAI_API_KEY` 启用真实 AI 提炼
+1. 参考 `docs/setup-guide.md` 创建 Supabase 项目并配置环境变量
+2. 参考 `docs/setup-guide.md` 在 Vercel 设置 `XAI_API_KEY` 启用真实 AI 提炼
 3. 实现订阅与通知
