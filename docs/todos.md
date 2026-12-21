@@ -25,10 +25,21 @@
 - [x] **核心观点提炼**（支持 DeepSeek Flash 真实文章阅读提炼 + 本地降级）
 - [x] **邮箱登录**（Supabase Auth 魔法链接，环境变量已由用户配置）
 - [x] **订阅功能**（登录用户可选择方向并保存偏好；日报偏好已存，邮件发送待接入）
+- [x] **定时抓取架构**（GitHub Actions 每 2 小时调用 `/api/cron/fetch-feeds` + Supabase 存储，保留 5 天）
 
 ## 待办事项
 
 ### 优先级高
+
+- [ ] **启用 GitHub Actions 定时抓取**
+  - 在仓库 Settings → Secrets and variables → Actions 添加 Secret：`CRON_SECRET`
+  - 值必须与 Vercel 环境变量中的 `CRON_SECRET` 完全一致
+  - 添加后可在 Actions 页面手动运行测试，或等待每 2 小时自动触发
+  - 相关文件：`.github/workflows/fetch-feeds.yml`、`docs/create-feed-items.sql`
+
+- [ ] **在 Supabase 执行表创建 SQL**
+  - 在 Supabase SQL Editor 运行 `docs/create-feed-items.sql`
+  - 确认 `feed_items` 表已建立（含唯一约束与索引）
 
 - [x] **真实 RSS / 数据抓取管道**
   - 实现服务端或 API Route 定时/按需拉取 `lib/sources.ts` 中的 RSS
@@ -76,7 +87,7 @@
 - [ ] 更多中英文源混合展示优化
 - [ ] 监控与错误告警
 - [ ] 日报邮件实际发送（基于已保存的订阅偏好）
-- [ ] 配置 `DEEPSEEK_API_KEY` 启用真实 AI 提炼
+- [ ] 配置 `DEEPSEEK_API_KEY` 启用真实 AI 提炼（若尚未配置）
 
 ## 相关文档
 
@@ -86,9 +97,11 @@
 - **设置指南（AI Key + Supabase）**：`docs/setup-guide.md`
 - **Agent 偏好与规则**：`AGENTS.md`
 - **Agent 反馈与学习日志**：`FEEDBACK.md`
+- **定时任务**：`.github/workflows/fetch-feeds.yml`、`docs/create-feed-items.sql`
 
 ## 下一步建议
 
-1. 在 Vercel 设置 `DEEPSEEK_API_KEY` 启用真实 AI 提炼（参考 `docs/setup-guide.md`）
-2. 接入日报邮件发送（可选 Resend / Supabase Edge Function）
-3. 其他低优先级优化（个人仪表盘、历史记录等）
+1. 在 GitHub 添加 `CRON_SECRET` Secret，启用每 2 小时自动抓取
+2. 在 Supabase 执行 `docs/create-feed-items.sql` 创建表
+3. 在 Vercel 确认已设置 `CRON_SECRET` 与 `SUPABASE_SERVICE_ROLE_KEY`
+4. 其他低优先级优化（个人仪表盘、历史记录等）
