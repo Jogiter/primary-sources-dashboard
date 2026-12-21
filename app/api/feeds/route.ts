@@ -38,16 +38,16 @@ function extractCoreViewLocal(title: string, snippet: string, language: 'en' | '
   const t = clean(title);
   const sn = clean(snippet);
 
-  if (!sn) return language === 'zh' ? `核心：${t}` : `Core: ${t}`;
+  if (!sn) return `核心：${t}`;
 
   const sentences = sn.split(/(?<=[.!?\u3002\uff01\uff3f])\s+/);
   let core = sentences[0] || sn;
 
   if (core.length > 160) {
-    core = core.slice(0, 150).trim() + (language === 'zh' ? '…' : '...');
+    core = core.slice(0, 150).trim() + '…';
   }
 
-  return language === 'zh' ? `核心观点：${core}` : `Core view: ${core}`;
+  return `核心观点：${core}`;
 }
 
 async function fetchArticleText(url: string): Promise<string> {
@@ -84,15 +84,12 @@ async function generateCoreViewWithDeepSeek(
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) return null;
 
+  // Always Chinese + bro style (plain language, no jargon)
   const system =
-    language === 'zh'
-      ? '你是一位精准的新闻提炼助手。只输出1-2句核心观点，帮助读者一眼判断这条信息是否值得深入阅读。保持客观、简洁，突出关键事实或结论。不要额外解释。'
-      : 'You are a precise news summarizer. Output only a 1-2 sentence core viewpoint that helps the reader quickly decide if the information is worth reading further. Be objective and concise. Highlight key facts or conclusions. No extra commentary.';
+    '你是一位用大白话讲事的新闻助手。请用中文输出1-2句核心观点，帮助读者一眼判断这条信息是否值得深读。' +
+    '要求：去掉行话和冗余修饰，用口语化的短句，像一个人在跟另一个人说话一样简单明了。保持客观，突出关键事实或结论。不要额外解释。';
 
-  const userPrompt =
-    language === 'zh'
-      ? `标题：${title}\n\n内容：${content.slice(0, 2800)}`
-      : `Title: ${title}\n\nContent: ${content.slice(0, 2800)}`;
+  const userPrompt = `标题：${title}\n\n内容：${content.slice(0, 2800)}`;
 
   try {
     const res = await fetch('https://api.deepseek.com/chat/completions', {
