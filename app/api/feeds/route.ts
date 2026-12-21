@@ -1,218 +1,52 @@
 import { NextResponse } from 'next/server';
-import Parser from 'rss-parser';
+import { createClient } from '@supabase/supabase-js';
 import { sources } from '@/lib/sources';
 
-export const revalidate = 600; // Cache for 10 minutes
-export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const revalidate = 60;
 
-const parser = new Parser({
-  timeout: 12000,
-  headers: {
-    'User-Agent': 'PrimarySourcesDashboard/1.0 (+https://primary-sources-dashboard.vercel.app)',
-    'Accept': 'application/rss+xml, application/xml, text/xml, */*',
-  },
-});
-
-interface FeedItem {
-  title: string;
-  link: string;
-  pubDate: string | null;
-  contentSnippet: string;
-  coreView: string;
-  aiGenerated: boolean;
-  sourceId: string;
-  sourceName: string;
-  category: string;
-  language: 'en' | 'zh';
-}
-
-interface SourceResult {
-  sourceId: string;
-  items: FeedItem[];
-  ok: boolean;
-}
-
-function extractCoreViewLocal(title: string, snippet: string, language: 'en' | 'zh'): string {
-  const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
-  const t = clean(title);
-  const sn = clean(snippet);
-
-  if (!sn) return `核心：${t}`;
-
-  const sentences = sn.split(/(?<=[.!?\u3002\uff01\uff3f])\s+/);
-  let core = sentences[0] || sn;
-
-  if (core.length > 160) {
-    core = core.slice(0, 150).trim() + '…';
-  }
-
-  return `核心观点：${core}`;
-}
-
-async function fetchArticleText(url: string): Promise<string> {
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7000);
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'PrimarySourcesDashboard/1.0 (+https://primary-sources-dashboard.vercel.app)',
-        Accept: 'text/html,application/xhtml+xml',
-      },
-    });
-    clearTimeout(timeoutId);
-    if (!res.ok) return '';
-    const html = await res.text();
-    const text = html
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return text.slice(0, 3500);
-  } catch {
-    return '';
-  }
-}
-
-async function generateCoreViewWithDeepSeek(
-  title: string,
-  content: string,
-  language: 'en' | 'zh'
-): Promise<string | null> {
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) return null;
-
-  // Always Chinese + bro style (plain language, no jargon)
-  const system =
-    '你是一位用大白话讲事的新闻助手。请用中文输出1-2句核心观点，帮助读者一眼判断这条信息是否值得深读。' +
-    '要求：去掉行话和冗余修饰，用口语化的短句，像一个人在跟另一个人说话一样简单明了。保持客观，突出关键事实或结论。不要额外解释。';
-
-  const userPrompt = `标题：${title}\n\n内容：${content.slice(0, 2800)}`;
-
-  try {
-    const res = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: process.env.DEEPSEEK_MODEL || 'deepseek-flash',
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: userPrompt },
-        ],
-        max_tokens: 180,
-        temperature: 0.3,
-      }),
-    });
-
-    if (!res.ok) {
-      console.error('DeepSeek API error:', res.status);
-      return null;
-    }
-
-    const data = await res.json();
-    const contentOut = data.choices?.[0]?.message?.content?.trim();
-    return contentOut || null;
-  } catch (err) {
-    console.error('DeepSeek call failed:', err);
-    return null;
-  }
-}
-
-async function enrichItemWithCoreView(raw: Omit<FeedItem, 'coreView' | 'aiGenerated'>): Promise<FeedItem> {
-  let fullText = '';
-  if (raw.link) {
-    fullText = await fetchArticleText(raw.link);
-  }
-
-  const contentForAI = fullText.length > 200 ? fullText : raw.contentSnippet;
-
-  const aiView = await generateCoreViewWithDeepSeek(raw.title, contentForAI, raw.language);
-
-  if (aiView) {
-    return {
-      ...raw,
-      coreView: aiView,
-      aiGenerated: true,
-    };
-  }
-
-  return {
-    ...raw,
-    coreView: extractCoreViewLocal(raw.title, raw.contentSnippet, raw.language),
-    aiGenerated: false,
-  };
-}
+const sourceMap = new Map(sources.map((s) => [s.id, s]));
 
 export async function GET() {
-  const sourcesWithRss = sources.filter((s) => s.rss);
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const supabase = createClient(supabaseUrl, anonKey);
 
-  const results = await Promise.allSettled(
-    sourcesWithRss.map(async (source): Promise<SourceResult> => {
-      try {
-        const feed = await parser.parseURL(source.rss!);
-        const rawItems = (feed.items || []).slice(0, 5).map((item) => {
-          const title = item.title?.trim() || 'Untitled';
-          const contentSnippet = (item.contentSnippet || item.content || item.summary || '')
-            .replace(/<[^>]*>/g, '')
-            .slice(0, 280);
-          return {
-            title,
-            link: item.link || source.url,
-            pubDate: item.pubDate || item.isoDate || null,
-            contentSnippet,
-            sourceId: source.id,
-            sourceName: source.name,
-            category: source.category,
-            language: source.language,
-          };
-        });
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 5);
 
-        // Enrich with AI / local core view (limited concurrency via sequential for safety on Hobby)
-        const enriched: FeedItem[] = [];
-        for (const raw of rawItems) {
-          try {
-            const item = await enrichItemWithCoreView(raw);
-            enriched.push(item);
-          } catch {
-            enriched.push({
-              ...raw,
-              coreView: extractCoreViewLocal(raw.title, raw.contentSnippet, raw.language),
-              aiGenerated: false,
-            });
-          }
-        }
+  const { data, error } = await supabase
+    .from('feed_items')
+    .select('*')
+    .gte('pub_date', cutoff.toISOString())
+    .order('pub_date', { ascending: false })
+    .limit(500);
 
-        return { sourceId: source.id, items: enriched, ok: true };
-      } catch (err) {
-        console.error(`RSS fetch failed for ${source.name}:`, err);
-        return { sourceId: source.id, items: [], ok: false };
-      }
-    })
-  );
-
-  const allItems: FeedItem[] = [];
-  for (const result of results) {
-    if (result.status === 'fulfilled') {
-      allItems.push(...result.value.items);
-    }
+  if (error) {
+    console.error('DB read failed:', error);
+    return NextResponse.json({ items: [], error: error.message }, { status: 500 });
   }
 
-  allItems.sort((a, b) => {
-    const ta = a.pubDate ? new Date(a.pubDate).getTime() : 0;
-    const tb = b.pubDate ? new Date(b.pubDate).getTime() : 0;
-    return tb - ta;
+  const items = (data || []).map((row) => {
+    const src = sourceMap.get(row.source_id);
+    return {
+      title: row.title,
+      link: row.link,
+      pubDate: row.pub_date,
+      contentSnippet: row.content_snippet || '',
+      coreView: row.core_view || '',
+      aiGenerated: row.ai_generated,
+      sourceId: row.source_id,
+      sourceName: src?.name || row.source_id,
+      category: row.category,
+      language: row.language,
+    };
   });
 
   return NextResponse.json({
-    items: allItems,
-    count: allItems.length,
+    items,
+    count: items.length,
     fetchedAt: new Date().toISOString(),
-    sourcesAttempted: sourcesWithRss.length,
+    sourcesAttempted: new Set(items.map((i) => i.sourceId)).size,
     aiEnabled: !!process.env.DEEPSEEK_API_KEY,
   });
 }
