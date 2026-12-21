@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import AuthButton from '@/components/AuthButton';
+import SubscriptionPanel from '@/components/SubscriptionPanel';
 
 interface FeedItem {
   title: string;
@@ -107,6 +108,8 @@ export default function Home() {
         </div>
         <AuthButton />
       </div>
+
+      <SubscriptionPanel />
 
       <p style={{ fontSize: '0.9rem', opacity: 0.8 }}>
         {loading

@@ -2,7 +2,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-18
+最后更新：2026-12-21
 
 ## 项目概述
 
@@ -24,6 +24,7 @@
 - [x] **真实 RSS / 数据抓取管道**（API Route `/api/feeds` + 前端实时渲染）
 - [x] **核心观点提炼**（支持 Grok / xAI 真实文章阅读提炼 + 本地降级）
 - [x] **邮箱登录**（Supabase Auth 魔法链接脚手架，待配置环境变量）
+- [x] **订阅功能**（登录用户可选择方向并保存偏好；日报偏好已存，邮件发送待接入）
 
 ## 待办事项
 
@@ -45,9 +46,10 @@
   - 登录态可用于后续保存用户偏好（关注方向、阅读记录）
   - 需在 Vercel 配置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
-- [ ] **订阅功能**
-  - 用户可选择方向订阅
-  - 支持日报 / 消息通知（邮件摘要）
+- [x] **订阅功能**
+  - 登录用户可选择关注方向（存入 Supabase user_metadata）
+  - 日报偏好已保存（邮件实际发送待后续接入）
+  - 未登录时不显示订阅面板
 
 ### 优先级中
 
@@ -73,6 +75,7 @@
 - [ ] 历史记录与搜索
 - [ ] 更多中英文源混合展示优化
 - [ ] 监控与错误告警
+- [ ] 日报邮件实际发送（基于已保存的订阅偏好）
 
 ## 相关文档
 
@@ -85,6 +88,6 @@
 
 ## 下一步建议
 
-1. 参考 `docs/setup-guide.md` 创建 Supabase 项目并配置环境变量
+1. 参考 `docs/setup-guide.md` 创建 Supabase 项目并配置环境变量（启用登录与订阅）
 2. 参考 `docs/setup-guide.md` 在 Vercel 设置 `XAI_API_KEY` 启用真实 AI 提炼
-3. 实现订阅与通知
+3. 接入日报邮件发送（可选 Resend / Supabase Edge Function）
