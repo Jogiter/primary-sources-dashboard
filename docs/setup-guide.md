@@ -1,6 +1,6 @@
 # 设置指南：AI API Key 与 Supabase 免费项目
 
-本文档记录当前项目中核心观点提炼（Grok / xAI）与邮箱登录（Supabase Auth）的配置流程，供后续参考。
+本文档记录当前项目中核心观点提炼（DeepSeek Flash）与邮箱登录（Supabase Auth）的配置流程，供后续参考。
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
@@ -8,35 +8,39 @@
 
 ---
 
-## 1. Grok / xAI API Key 配置（核心观点提炼）
+## 1. DeepSeek Flash API Key 配置（核心观点提炼）
 
 ### 当前实现逻辑
 - 代码位置：`app/api/feeds/route.ts`
-- 当环境变量 `XAI_API_KEY` 存在时：
+- 当环境变量 `DEEPSEEK_API_KEY` 存在时：
   1. 尝试抓取新闻原文页面并提取文本（超时 7 秒，最多约 3500 字符）
-  2. 将标题 + 内容发送给 Grok，生成 1-2 句核心观点（帮助读者一眼判断是否值得深读）
+  2. 将标题 + 内容发送给 DeepSeek Flash，生成 1-2 句核心观点（帮助读者一眼判断是否值得深读）
   3. 成功则标记 `aiGenerated: true`，前端显示 AI 徽章
 - 无 Key、抓取失败或 API 调用失败时，自动降级到本地规则提炼（取摘要第一句）
 - 结果随 `/api/feeds` 一起缓存（`revalidate = 600`，即 10 分钟）
-- 默认模型：`grok-4.7`（可通过 `XAI_MODEL` 覆盖）
-- API 端点：`https://api.x.ai/v1/chat/completions`（OpenAI 兼容格式）
+- 默认模型：`deepseek-flash`（当前最新 Flash 模型 DeepSeek-V4.1-Flash-1214，可通过 `DEEPSEEK_MODEL` 覆盖）
+- API 端点：`https://api.deepseek.com/chat/completions`（OpenAI 兼容格式）
+
+### 价格参考（2026 年 12 月）
+- **deepseek-flash**：约 $0.15–0.30 / 百万输入 tokens（off-peak / peak），$0.60–1.20 / 百万输出 tokens
+- 极低成本，个人使用通常每月几美元
 
 ### 配置步骤
-1. 登录 [xAI Console](https://console.x.ai/) 创建 API Key
+1. 登录 [DeepSeek Platform](https://platform.deepseek.com/) 创建 API Key（可充值预付额度，或查看是否有促销额度）
 2. 登录 Vercel → 进入 `primary-sources-dashboard` 项目
 3. 进入 **Settings → Environment Variables**
 4. 添加以下变量（建议 Production 与 Preview 都设置）：
-   - **Name**: `XAI_API_KEY`  
-     **Value**: 你的 xAI API Key
-   - **Name**: `XAI_MODEL`（可选）  
-     **Value**: `grok-4.7` 或其他可用模型（如 `grok-4`）
+   - **Name**: `DEEPSEEK_API_KEY`  
+     **Value**: 你的 DeepSeek API Key
+   - **Name**: `DEEPSEEK_MODEL`（可选）  
+     **Value**: `deepseek-flash`（默认即最新 Flash）
 5. 保存后，推送任意 commit 或在 Vercel 手动 **Redeploy**
 6. 刷新线上站点，卡片上出现真实 AI 核心观点并带 AI 标记即表示成功
 
 ### 注意事项
 - Key 仅在服务端 API Route 中使用，不会暴露到前端
 - Hobby 计划有函数执行时间限制，当前实现已做超时与降级处理
-- 成本按 xAI 实际调用计费，建议在 xAI 控制台设置用量告警
+- 成本极低，建议在 DeepSeek 控制台设置用量告警
 
 ---
 
@@ -128,7 +132,7 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
 
 | 功能         | 所需环境变量                          | 状态判断方式                     |
 |----------------|---------------------------------------|-------------------------------|
-| 真实 AI 提炼   | `XAI_API_KEY`（可选 `XAI_MODEL`）         | 卡片出现 AI 标记，顶部提示已启用 |
+| 真实 AI 提炼   | `DEEPSEEK_API_KEY`（可选 `DEEPSEEK_MODEL`）         | 卡片出现 AI 标记，顶部提示已启用 |
 | 邮箱登录 + 订阅 | `NEXT_PUBLIC_SUPABASE_URL`<br>`NEXT_PUBLIC_SUPABASE_ANON_KEY` | 右上角可发送魔法链接并登录，登录后出现订阅面板 |
 
 两者都未配置时，站点仍可正常使用（AI 降级为本地提炼，登录按钮可点但发送会失败）。
