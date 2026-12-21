@@ -40,7 +40,7 @@ function extractCoreViewLocal(title: string, snippet: string, language: 'en' | '
 
   if (!sn) return language === 'zh' ? `核心：${t}` : `Core: ${t}`;
 
-  const sentences = sn.split(/(?<=[.!?\u3002\uff01\uff1f])\s+/);
+  const sentences = sn.split(/(?<=[.!?\u3002\uff01\uff3f])\s+/);
   let core = sentences[0] || sn;
 
   if (core.length > 160) {
@@ -76,12 +76,12 @@ async function fetchArticleText(url: string): Promise<string> {
   }
 }
 
-async function generateCoreViewWithGrok(
+async function generateCoreViewWithDeepSeek(
   title: string,
   content: string,
   language: 'en' | 'zh'
 ): Promise<string | null> {
-  const apiKey = process.env.XAI_API_KEY;
+  const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) return null;
 
   const system =
@@ -95,14 +95,14 @@ async function generateCoreViewWithGrok(
       : `Title: ${title}\n\nContent: ${content.slice(0, 2800)}`;
 
   try {
-    const res = await fetch('https://api.x.ai/v1/chat/completions', {
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: process.env.XAI_MODEL || 'grok-4.7',
+        model: process.env.DEEPSEEK_MODEL || 'deepseek-flash',
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: userPrompt },
@@ -113,7 +113,7 @@ async function generateCoreViewWithGrok(
     });
 
     if (!res.ok) {
-      console.error('Grok API error:', res.status);
+      console.error('DeepSeek API error:', res.status);
       return null;
     }
 
@@ -121,7 +121,7 @@ async function generateCoreViewWithGrok(
     const contentOut = data.choices?.[0]?.message?.content?.trim();
     return contentOut || null;
   } catch (err) {
-    console.error('Grok call failed:', err);
+    console.error('DeepSeek call failed:', err);
     return null;
   }
 }
@@ -134,7 +134,7 @@ async function enrichItemWithCoreView(raw: Omit<FeedItem, 'coreView' | 'aiGenera
 
   const contentForAI = fullText.length > 200 ? fullText : raw.contentSnippet;
 
-  const aiView = await generateCoreViewWithGrok(raw.title, contentForAI, raw.language);
+  const aiView = await generateCoreViewWithDeepSeek(raw.title, contentForAI, raw.language);
 
   if (aiView) {
     return {
@@ -216,6 +216,6 @@ export async function GET() {
     count: allItems.length,
     fetchedAt: new Date().toISOString(),
     sourcesAttempted: sourcesWithRss.length,
-    aiEnabled: !!process.env.XAI_API_KEY,
+    aiEnabled: !!process.env.DEEPSEEK_API_KEY,
   });
 }
