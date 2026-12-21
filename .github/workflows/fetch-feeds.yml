@@ -1,0 +1,31 @@
+name: Fetch Feeds Every 2 Hours
+
+on:
+  schedule:
+    # Every 2 hours at minute 0 (UTC)
+    - cron: '0 */2 * * *'
+  workflow_dispatch: # Allow manual trigger from GitHub UI
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call fetch-feeds endpoint
+        run: |
+          curl -X GET \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            --fail \
+            --max-time 280 \
+            "https://primary-sources-dashboard.vercel.app/api/cron/fetch-feeds"
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+
+      - name: Optional cleanup (runs with same schedule for simplicity)
+        if: success()
+        run: |
+          curl -X GET \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            --fail \
+            --max-time 60 \
+            "https://primary-sources-dashboard.vercel.app/api/cron/cleanup"
