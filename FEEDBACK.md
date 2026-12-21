@@ -54,3 +54,9 @@
 ---
 
 *后续有新反馈时，请按日期追加在此文件中。*
+
+### 定时抓取改用 GitHub Actions（Hobby 限制）
+- **反馈**：Vercel Hobby 仅支持每天 1 次 Cron，无法做到每 2 小时。
+- **处理**：改为使用 GitHub Actions workflow（`.github/workflows/fetch-feeds.yml`）每 2 小时调用受保护的 cron 接口。
+- **待办**：用户需在 GitHub Secrets 添加 `CRON_SECRET`（与 Vercel 相同）后才能生效。已记录在 `docs/todos.md`。
+- **学习点**：免费计划有频率限制时，可改用 GitHub Actions 或外部免费 Cron 服务。
