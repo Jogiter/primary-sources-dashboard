@@ -23,7 +23,7 @@
 - [x] 构建类型修复与线上可访问
 - [x] **真实 RSS / 数据抓取管道**（API Route `/api/feeds` + 前端实时渲染）
 - [x] **核心观点提炼**（支持 Grok / xAI 真实文章阅读提炼 + 本地降级）
-- [x] **邮箱登录**（Supabase Auth 魔法链接脚手架，待配置环境变量）
+- [x] **邮箱登录**（Supabase Auth 魔法链接，环境变量已由用户配置）
 - [x] **订阅功能**（登录用户可选择方向并保存偏好；日报偏好已存，邮件发送待接入）
 
 ## 待办事项
@@ -43,8 +43,8 @@
 
 - [x] **邮箱登录**
   - 集成魔法链接（Magic Link）登录（Supabase Auth）
-  - 登录态可用于后续保存用户偏好（关注方向、阅读记录）
-  - 需在 Vercel 配置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  - 环境变量已由用户配置（`NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`）
+  - 登录态可用于保存用户偏好
 
 - [x] **订阅功能**
   - 登录用户可选择关注方向（存入 Supabase user_metadata）
@@ -76,6 +76,7 @@
 - [ ] 更多中英文源混合展示优化
 - [ ] 监控与错误告警
 - [ ] 日报邮件实际发送（基于已保存的订阅偏好）
+- [ ] 配置 `XAI_API_KEY` 启用真实 AI 提炼
 
 ## 相关文档
 
@@ -88,6 +89,6 @@
 
 ## 下一步建议
 
-1. 参考 `docs/setup-guide.md` 创建 Supabase 项目并配置环境变量（启用登录与订阅）
-2. 参考 `docs/setup-guide.md` 在 Vercel 设置 `XAI_API_KEY` 启用真实 AI 提炼
-3. 接入日报邮件发送（可选 Resend / Supabase Edge Function）
+1. 在 Vercel 设置 `XAI_API_KEY` 启用真实 AI 提炼（参考 `docs/setup-guide.md`）
+2. 接入日报邮件发送（可选 Resend / Supabase Edge Function）
+3. 其他低优先级优化（个人仪表盘、历史记录等）
