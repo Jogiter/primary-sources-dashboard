@@ -21,11 +21,11 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
 
-      - name: Optional cleanup (runs with same schedule for simplicity)
+      - name: Optional cleanup (non-blocking)
         if: success()
+        continue-on-error: true
         run: |
           curl -X GET \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            --fail \
             --max-time 60 \
-            "https://primary-sources-dashboard.vercel.app/api/cron/cleanup"
+            "https://primary-sources-dashboard.vercel.app/api/cron/cleanup" || true
