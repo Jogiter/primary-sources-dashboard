@@ -103,42 +103,48 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
   const sourcesWithRss = sources.filter((s) => s.rss);
   let inserted = 0;
 
-  for (const source of sourcesWithRss) {
-    try {
-      const feed = await parser.parseURL(source.rss!);
-      const rawItems = (feed.items || []).slice(0, 20);
+  // Process sources in parallel with limited concurrency
+  const concurrency = 4;
+  for (let i = 0; i < sourcesWithRss.length; i += concurrency) {
+    const batch = sourcesWithRss.slice(i, i + concurrency);
+    await Promise.all(
+      batch.map(async (source) => {
+        try {
+          const feed = await parser.parseURL(source.rss!);
+          // Take fewer items for speed (cron every 2h doesn't need 20)
+          const rawItems = (feed.items || []).slice(0, 8);
 
-      for (const item of rawItems) {
-        const title = item.title?.trim() || 'Untitled';
-        const link = item.link || source.url;
-        const contentSnippet = (item.contentSnippet || item.content || item.summary || '')
-          .replace(/<[^>]*>/g, '')
-          .slice(0, 280);
-        const pubDate = item.pubDate || item.isoDate || null;
+          for (const item of rawItems) {
+            const title = item.title?.trim() || 'Untitled';
+            const link = item.link || source.url;
+            const contentSnippet = (item.contentSnippet || item.content || item.summary || '')
+              .replace(/<[^>]*>/g, '')
+              .slice(0, 280);
+            const pubDate = item.pubDate || item.isoDate || null;
 
-        let fullText = '';
-        if (link) fullText = await fetchArticleText(link);
-        const contentForAI = fullText.length > 200 ? fullText : contentSnippet;
-        const aiView = await generateCoreViewWithDeepSeek(title, contentForAI);
+            // Skip full article fetch for speed; use snippet for AI
+            const aiView = await generateCoreViewWithDeepSeek(title, contentSnippet);
 
-        const row: FeedItem = {
-          source_id: source.id,
-          title,
-          link,
-          pub_date: pubDate,
-          content_snippet: contentSnippet,
-          core_view: aiView || extractCoreViewLocal(title, contentSnippet),
-          ai_generated: !!aiView,
-          category: source.category,
-          language: source.language,
-        };
+            const row: FeedItem = {
+              source_id: source.id,
+              title,
+              link,
+              pub_date: pubDate,
+              content_snippet: contentSnippet,
+              core_view: aiView || extractCoreViewLocal(title, contentSnippet),
+              ai_generated: !!aiView,
+              category: source.category,
+              language: source.language,
+            };
 
-        const { error } = await supabase.from('feed_items').upsert(row, { onConflict: 'link' });
-        if (!error) inserted++;
-      }
-    } catch (err) {
-      console.error(`Fetch failed for ${source.name}:`, err);
-    }
+            const { error } = await supabase.from('feed_items').upsert(row, { onConflict: 'link' });
+            if (!error) inserted++;
+          }
+        } catch (err) {
+          console.error(`Fetch failed for ${source.name}:`, err);
+        }
+      })
+    );
   }
 
   return { inserted, sources: sourcesWithRss.length };

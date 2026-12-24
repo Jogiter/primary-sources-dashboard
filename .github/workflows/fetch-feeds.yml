@@ -16,7 +16,7 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json" \
             --fail \
-            --max-time 280 \
+            --max-time 55 \
             "https://primary-sources-dashboard.vercel.app/api/cron/fetch-feeds"
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
