@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { waitUntil } from '@vercel/functions';
 import { fetchAndStoreFeeds } from '@/lib/feeds';
 
 export const runtime = 'nodejs';
@@ -10,11 +11,16 @@ export async function GET(request: NextRequest) {
     return new NextResponse('Unauthorized', { status: 401 });
   }
 
-  try {
-    const result = await fetchAndStoreFeeds();
-    return NextResponse.json({ ok: true, ...result, ranAt: new Date().toISOString() });
-  } catch (err) {
-    console.error('Cron fetch failed:', err);
-    return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
-  }
+  // Fire-and-forget: return immediately, work continues in background
+  const work = fetchAndStoreFeeds().catch((err) => {
+    console.error('Background fetch failed:', err);
+  });
+  waitUntil(work);
+
+  return NextResponse.json({
+    ok: true,
+    started: true,
+    message: 'Feed fetch started in background',
+    ranAt: new Date().toISOString(),
+  });
 }

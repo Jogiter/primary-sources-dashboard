@@ -112,7 +112,7 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
         try {
           const feed = await parser.parseURL(source.rss!);
           // Take fewer items for speed (cron every 2h doesn't need 20)
-          const rawItems = (feed.items || []).slice(0, 8);
+          const rawItems = (feed.items || []).slice(0, 20);
 
           for (const item of rawItems) {
             const title = item.title?.trim() || 'Untitled';

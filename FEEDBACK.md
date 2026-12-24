@@ -60,3 +60,11 @@
 - **处理**：改为使用 GitHub Actions workflow（`.github/workflows/fetch-feeds.yml`）每 2 小时调用受保护的 cron 接口。
 - **待办**：用户需在 GitHub Secrets 添加 `CRON_SECRET`（与 Vercel 相同）后才能生效。已记录在 `docs/todos.md`。
 - **学习点**：免费计划有频率限制时，可改用 GitHub Actions 或外部免费 Cron 服务。
+
+### 2026-12-24 改动前必须确认方案
+- **反馈**：不要自行改动代码后再告知，必须先给出方案，审批通过后再执行。
+- **处理**：已写入 `AGENTS.md`「明确不要做的事」中作为硬性规则。
+- **学习点**：所有非紧急的代码/配置变更，先输出方案等待确认。
+
+### 异步抓取 + 每源 20 条
+- **处理**：`/api/cron/fetch-feeds` 使用 `waitUntil` 立即返回，后台执行抓取；每源恢复 20 条；并发保持 4；GitHub Actions `--max-time` 调至 290。
