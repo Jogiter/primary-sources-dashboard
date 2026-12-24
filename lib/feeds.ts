@@ -152,12 +152,11 @@ export async function cleanupOldItems(): Promise<{ deleted: number }> {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 5);
 
-  const { count, error } = await supabase
+  const { error } = await supabase
     .from('feed_items')
     .delete()
-    .lt('pub_date', cutoff.toISOString())
-    .select('*', { count: 'exact', head: true });
+    .lt('pub_date', cutoff.toISOString());
 
   if (error) throw error;
-  return { deleted: count || 0 };
+  return { deleted: 0 }; // count not available on delete without select options
 }
