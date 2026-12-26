@@ -4,7 +4,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-21
+最后更新：2026-12-26
 
 ---
 
@@ -44,7 +44,7 @@
 
 ---
 
-## 2. Supabase 免费项目创建与配置（邮箱魔法链接登录 + 订阅 + Service Role Key）
+## 2. Supabase 免费项目创建与配置（2026 最新密钥体系）
 
 ### 免费计划说明（2026 年）
 Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
@@ -56,14 +56,15 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
 - 流量：5 GB / 月
 - 注意：连续 1 周无活动会被暂停（可一键恢复）；无自动备份
 
-### 当前实现逻辑
+### 当前实现逻辑（2026 更新）
 - 使用 `@supabase/supabase-js` + `@supabase/ssr`
+- 支持 **新 Secret Key**（`sb_secret_...`）作为推荐的 `SUPABASE_SERVICE_ROLE_KEY` 替代品
+- 同时兼容旧 `service_role` JWT（Legacy）
 - 客户端：`lib/supabase/client.ts`
 - 服务端：`lib/supabase/server.ts`
 - 魔法链接回调：`app/auth/callback/route.ts`
-- 登录 UI：`components/AuthButton.tsx`（已集成到仪表盘顶部）
+- 登录 UI：`components/AuthButton.tsx`
 - 订阅偏好：`components/SubscriptionPanel.tsx`（存入 user_metadata）
-- 登录后可获取用户邮箱并保存订阅方向
 
 ### 详细创建与配置步骤
 
@@ -91,33 +92,30 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
    - **Site URL**：填 `https://primary-sources-dashboard.vercel.app`
    - **Redirect URLs**：添加 `https://primary-sources-dashboard.vercel.app/auth/callback` 以及本地开发地址（如 `http://localhost:3000/auth/callback`）
 
-#### 步骤 4：获取 API 密钥（含 Service Role Key）
-1. 左侧菜单点击 **Project Settings**（齿轮图标）
-2. 点击 **API**
-3. 复制以下**三项**（非常重要）：
-   - **Project URL**（例如 `https://xxxxxxxxxxxx.supabase.co`）—— 用于 `NEXT_PUBLIC_SUPABASE_URL`
-   - **Project API keys** → **anon** **public** key（以 `eyJ` 开头）—— 用于 `NEXT_PUBLIC_SUPABASE_ANON_KEY`（前端安全）
-   - **Project API keys** → **service_role** key（以 `eyJ` 开头，更长）—— 用于 `SUPABASE_SERVICE_ROLE_KEY`（仅服务端，拥有完整数据库权限，**必须保密**）
+#### 步骤 4：获取 API 密钥（2026 最新方式）
+1. 进入项目后，点击左侧 **Settings**（齿轮图标）→ **API Keys**。
+2. 在页面中你会看到两类密钥：
+   - **推荐（新格式）**：创建或复制一个 **Secret Key**（格式为 `sb_secret_...`）。这是 2026 年官方推荐的密钥，安全性更高、可独立旋转。
+   - **Legacy（兼容）**：切换到 **Legacy API Keys** 标签，可看到旧的 `anon key` 和 `service_role key`（JWT 格式，以 `eyJ` 开头）。
 
-**Service Role Key 说明**：
-- 它绕过所有 Row Level Security (RLS) 策略，允许 cron 任务安全地 upsert 和 delete `feed_items` 表。
-- 仅在 Vercel 环境变量和 GitHub Secrets 中使用，**绝不** 暴露到前端代码或浏览器。
-- 与 anon key 不同，它拥有管理员权限，因此必须像 API Key 一样严格保护。
+3. 复制以下三项（建议优先使用新 Secret Key）：
+   - **Project URL** —— 用于 `NEXT_PUBLIC_SUPABASE_URL`
+   - **anon / publishable key** —— 用于 `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - **Secret Key**（或 Legacy service_role key）—— 用于 `SUPABASE_SERVICE_ROLE_KEY`
 
-#### 步骤 5：在 Vercel 配置环境变量（新增 Service Role Key）
-1. 登录 [Vercel](https://vercel.com)
-2. 进入 `primary-sources-dashboard` 项目
-3. 点击 **Settings** → **Environment Variables**
-4. 添加以下变量（建议 **Production**、**Preview**、**Development** 都选）：
-   - **Key**: `NEXT_PUBLIC_SUPABASE_URL`  
-     **Value**: Project URL
-   - **Key**: `NEXT_PUBLIC_SUPABASE_ANON_KEY`  
-     **Value**: anon public key
-   - **Key**: `SUPABASE_SERVICE_ROLE_KEY`  
-     **Value**: service_role key（**仅服务端使用**）
-   - **Key**: `CRON_SECRET`（强烈推荐）  
-     **Value**: 一个强随机字符串（至少 32 字符，例如使用 `openssl rand -hex 32` 生成）
-5. 点击 **Save**
+**2026 密钥说明**：
+- 新 `sb_secret_...` 密钥等价于旧 service_role，具有完整权限并绕过 RLS，推荐用于 cron 和后端。
+- 旧 service_role 仍可使用，但官方正逐步淘汰。
+- 所有 secret/service_role 密钥**仅用于服务端**，绝不暴露到浏览器。
+
+#### 步骤 5：在 Vercel 配置环境变量（2026 推荐）
+1. 登录 [Vercel](https://vercel.com)，进入项目 **Settings → Environment Variables**。
+2. 添加以下变量（Production、Preview、Development 均建议配置）：
+   - `NEXT_PUBLIC_SUPABASE_URL` → 你的 Project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` → anon / publishable key
+   - `SUPABASE_SERVICE_ROLE_KEY` → 你复制的 **Secret Key**（`sb_secret_...`）或 Legacy service_role key
+   - `CRON_SECRET`（强烈推荐） → 一个强随机字符串（建议 `openssl rand -hex 32` 生成）
+3. 保存后，对最新 Deployment 执行 **Redeploy**。
 
 #### 步骤 6：重新部署
 1. 在 Vercel 项目页面点击 **Deployments**
@@ -131,30 +129,29 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
 4. 触发一次 cron 测试（见下方 GitHub 部分），刷新页面确认出现真实新闻卡片和 AI 核心观点。
 5. 登录后确认出现订阅面板。
 
-### 注意事项（重点：Service Role Key）
-- `NEXT_PUBLIC_` 前缀的变量会暴露到浏览器（**仅** anon key 设计上安全，**绝不要** 把 service_role key 设为 NEXT_PUBLIC_）。
-- `SUPABASE_SERVICE_ROLE_KEY` 和 `CRON_SECRET` **仅用于服务端**（cron route 和 lib/feeds.ts），拥有完整数据库权限，必须严格保密。
-- Service Role Key 用于绕过 RLS，让 GitHub Actions / Vercel Cron 能安全写入 `feed_items` 表。
-- 免费套餐足够开发和小规模使用。
-- 登录态由 Supabase 管理 cookie，服务端也可通过 `createClient()` 获取当前用户。
-- 订阅偏好保存在用户的 `user_metadata` 中，无需额外建表。
+### 注意事项（2026 最新）
+- 优先使用**新 Secret Key**（`sb_secret_...`），它比旧 JWT 格式的 service_role 更安全、可独立管理。
+- `SUPABASE_SERVICE_ROLE_KEY` 必须使用 Secret Key 或 service_role key，**绝不能** 暴露到前端（不要加 `NEXT_PUBLIC_` 前缀）。
+- 新密钥和旧密钥均可绕过 RLS，用于 cron 抓取和数据写入。
+- `CRON_SECRET` 用于保护 cron 接口，防止外部滥用。
+- 免费计划完全够用。配置完成后建议设置用量告警。
 
 ---
 
-## 3. 完整启用检查清单（含 Service Role Key）
+## 3. 完整启用检查清单（2026 最新密钥）
 
-| 功能              | 所需环境变量                                      | 状态判断方式                              |
-|-------------------|--------------------------------------------------|------------------------------------------|
-| 真实 AI 提炼      | `DEEPSEEK_API_KEY`（可选 `DEEPSEEK_MODEL`）      | 卡片出现 **AI** 徽章 + 顶部提示已启用     |
-| 邮箱登录 + 订阅   | `NEXT_PUBLIC_SUPABASE_URL`<br>`NEXT_PUBLIC_SUPABASE_ANON_KEY` | 右上角可发送魔法链接，登录后出现订阅面板 |
-| Cron 定时抓取 + 存储 | `SUPABASE_SERVICE_ROLE_KEY`<br>`CRON_SECRET`     | GitHub Actions 成功运行，无 401 错误；数据库有数据 |
-| 本地/生产构建     | 以上全部（或至少 URL + ANON）                    | `npm run build` 成功，无 "supabaseUrl is required" 错误 |
+| 功能                  | 所需环境变量                                           | 状态判断方式                                      |
+|-----------------------|-------------------------------------------------------|--------------------------------------------------|
+| 真实 AI 提炼          | `DEEPSEEK_API_KEY`（可选 `DEEPSEEK_MODEL`）           | 卡片出现 **AI** 徽章 + 顶部提示已启用             |
+| 邮箱登录 + 订阅       | `NEXT_PUBLIC_SUPABASE_URL`<br>`NEXT_PUBLIC_SUPABASE_ANON_KEY` | 右上角可发送魔法链接，登录后出现订阅面板         |
+| Cron 定时抓取 + 存储  | `SUPABASE_SERVICE_ROLE_KEY`（推荐新 Secret Key）<br>`CRON_SECRET` | GitHub Actions 成功、无 401、数据库有最新数据     |
+| 本地/生产构建         | 以上全部（至少 URL + ANON）                           | `npm run build` 成功，无环境变量错误              |
 
-**Service Role Key 配置要点**：
-- 在 Supabase **Project Settings → API** 复制 **service_role** key。
-- 在 **Vercel** 和 **GitHub Secrets** 都添加 `SUPABASE_SERVICE_ROLE_KEY`。
-- 它允许 cron 任务绕过 RLS 安全地 upsert/delete 数据。
-- 绝不用于前端或公开变量。
+**2026 密钥要点**：
+- 优先使用**新 Secret Key**（`sb_secret_...`），它替代了旧 `service_role` JWT。
+- 在 Supabase **Settings → API Keys** 页面获取。
+- `SUPABASE_SERVICE_ROLE_KEY` 只用于服务端（cron / API routes），拥有完整权限并绕过 RLS。
+- 配置完成后请更新 `docs/todos.md` 并测试 cron。
 
 ---
 

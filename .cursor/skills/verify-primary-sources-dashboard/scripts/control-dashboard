@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# Drive the Primary Sources Dashboard for verification.
+# Never attaches to a shared instance on port 3000.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
+STATE_DIR="${PSD_VERIFY_STATE:-/tmp/psd-verify}"
+PORT="${PSD_VERIFY_PORT:-3010}"
+URL="http://127.0.0.1:${PORT}"
+PID_FILE="${STATE_DIR}/server.pid"
+LOG_FILE="${STATE_DIR}/server.log"
+SESSION_FILE="${STATE_DIR}/browser.session"
+ARTIFACTS_DIR="${PSD_VERIFY_ARTIFACTS:-${STATE_DIR}/artifacts}"
+
+mkdir -p "$STATE_DIR" "$ARTIFACTS_DIR"
+
+die() { echo "control-dashboard: $*" >&2; exit 1; }
+
+need_cmd() { command -v "$1" >/dev/null 2>&1 || die "missing command: $1"; }
+
+our_pid() {
+  [[ -f "$PID_FILE" ]] || return 1
+  local pid
+  pid="$(cat "$PID_FILE")"
+  [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null
+}
+
+port_pids() {
+  lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true
+}
+
+session_name() {
+  if [[ -f "$SESSION_FILE" ]]; then
+    cat "$SESSION_FILE"
+  else
+    echo "psd-verify"
+  fi
+}
+
+cmd_launch() {
+  need_cmd lsof
+  need_cmd curl
+  if our_pid; then
+    echo "already launched pid=$(cat "$PID_FILE") url=${URL}"
+    return 0
+  fi
+  local occupants
+  occupants="$(port_pids)"
+  if [[ -n "$occupants" ]]; then
+    die "port ${PORT} is already in use by pid(s) ${occupants}; refuse to double-drive"
+  fi
+  if [[ "$PORT" == "3000" ]]; then
+    die "refusing to bind verification to port 3000; that port is reserved for the user's session"
+  fi
+
+  : > "$LOG_FILE"
+  # Start a new session so the server survives after this command's process group exits.
+  # Keep the user's .env.local for read-only feed display.
+  # Do not export CRON_SECRET overrides here; UI verification must not call cron.
+  local launch_pid
+  launch_pid="$(
+    ROOT="$ROOT" PORT="$PORT" LOG_FILE="$LOG_FILE" python3 - <<'PY'
+import os, subprocess
+root = os.environ["ROOT"]
+port = os.environ["PORT"]
+log_file = os.environ["LOG_FILE"]
+log = open(log_file, "ab", buffering=0)
+proc = subprocess.Popen(
+    [os.path.join(root, "node_modules/.bin/next"), "dev", "--port", port, "--hostname", "127.0.0.1"],
+    cwd=root,
+    stdout=log,
+    stderr=log,
+    stdin=subprocess.DEVNULL,
+    start_new_session=True,
+)
+print(proc.pid)
+PY
+  )"
+  echo "$launch_pid" > "$PID_FILE"
+
+  local i
+  for i in $(seq 1 60); do
+    if curl -fsS -m 2 "$URL/" 2>/dev/null | grep -q "一手信源仪表盘"; then
+      if curl -fsS -m 8 "$URL/api/feeds" 2>/dev/null | grep -q '"items"'; then
+        local listener
+        listener="$(port_pids | head -n 1)"
+        if [[ -n "$listener" ]]; then
+          echo "$listener" > "$PID_FILE"
+        fi
+        echo "ready url=${URL} pid=$(cat "$PID_FILE")"
+        return 0
+      fi
+    fi
+    if ! kill -0 "$launch_pid" 2>/dev/null && [[ -z "$(port_pids)" ]]; then
+      die "server exited during launch; see ${LOG_FILE}"
+    fi
+    sleep 1
+  done
+  die "timed out waiting for ${URL} to become usable; see ${LOG_FILE}"
+}
+
+cmd_doctor() {
+  need_cmd curl
+  need_cmd lsof
+  local ok=1
+  echo "url=${URL}"
+  echo "root=${ROOT}"
+  echo "artifacts=${ARTIFACTS_DIR}"
+
+  if our_pid; then
+    echo "pid=$(cat "$PID_FILE") alive=yes"
+  else
+    echo "pid missing_or_dead"
+    ok=0
+  fi
+
+  local occupants
+  occupants="$(port_pids | tr '\n' ' ')"
+  echo "listen_pids=${occupants:-none}"
+  if [[ -z "$occupants" ]]; then
+    ok=0
+  fi
+
+  local home_code feeds_code
+  home_code="$(curl -sS -m 5 -o /tmp/psd-verify-home.html -w '%{http_code}' "$URL/" || true)"
+  feeds_code="$(curl -sS -m 10 -o /tmp/psd-verify-feeds.json -w '%{http_code}' "$URL/api/feeds" || true)"
+  echo "home_http=${home_code}"
+  echo "feeds_http=${feeds_code}"
+
+  if [[ "$home_code" == "200" ]] && grep -q "一手信源仪表盘" /tmp/psd-verify-home.html; then
+    echo "home_identity=ok"
+  else
+    echo "home_identity=fail"
+    ok=0
+  fi
+
+  if [[ "$feeds_code" == "200" ]] && grep -q '"items"' /tmp/psd-verify-feeds.json; then
+    local count
+    count="$(python3 -c 'import json; print(len(json.load(open("/tmp/psd-verify-feeds.json")).get("items") or []))' 2>/dev/null || echo "?")"
+    echo "feeds_items=${count}"
+  else
+    echo "feeds_json=fail"
+    ok=0
+  fi
+
+  if [[ "$ok" -eq 1 ]]; then
+    echo "doctor=pass"
+    return 0
+  fi
+  echo "doctor=fail"
+  return 1
+}
+
+cmd_browser() {
+  need_cmd agent-browser
+  local session
+  session="$(session_name)"
+  echo "$session" > "$SESSION_FILE"
+  agent-browser --session "$session" "$@"
+}
+
+cmd_cleanup() {
+  if [[ -f "$SESSION_FILE" ]] && command -v agent-browser >/dev/null 2>&1; then
+    agent-browser --session "$(cat "$SESSION_FILE")" close >/dev/null 2>&1 || true
+  fi
+  if [[ -f "$PID_FILE" ]]; then
+    local pid
+    pid="$(cat "$PID_FILE")"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      # Kill only the recorded verification pid, not every next/node on the machine.
+      kill "$pid" 2>/dev/null || true
+      local i
+      for i in $(seq 1 20); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.25
+      done
+      if kill -0 "$pid" 2>/dev/null; then
+        kill -9 "$pid" 2>/dev/null || true
+      fi
+    fi
+    # next may leave a child listener on OUR port only.
+    local leftover
+    leftover="$(port_pids)"
+    if [[ -n "$leftover" ]]; then
+      echo "$leftover" | while read -r lp; do
+        [[ -n "$lp" ]] || continue
+        kill "$lp" 2>/dev/null || true
+      done
+    fi
+    rm -f "$PID_FILE"
+  fi
+  echo "cleanup=done artifacts_kept=${ARTIFACTS_DIR}"
+}
+
+usage() {
+  cat <<'EOF'
+Usage:
+  control-dashboard launch
+  control-dashboard doctor
+  control-dashboard browser -- <agent-browser args>
+  control-dashboard cleanup
+
+Environment:
+  PSD_VERIFY_PORT       default 3010
+  PSD_VERIFY_STATE      default /tmp/psd-verify
+  PSD_VERIFY_ARTIFACTS  default $PSD_VERIFY_STATE/artifacts
+EOF
+}
+
+main() {
+  local cmd="${1:-}"
+  shift || true
+  case "$cmd" in
+    launch) cmd_launch "$@" ;;
+    doctor) cmd_doctor "$@" ;;
+    browser)
+      if [[ "${1:-}" == "--" ]]; then shift; fi
+      cmd_browser "$@"
+      ;;
+    cleanup) cmd_cleanup "$@" ;;
+    -h|--help|help|"") usage ;;
+    *) die "unknown command: $cmd" ;;
+  esac
+}
+
+main "$@"

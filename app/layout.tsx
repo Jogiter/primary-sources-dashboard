@@ -1,10 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "一手信源仪表盘",
   description: "多方向实时一手新闻聚合，提炼核心观点，提供信源链接。",
   manifest: "/manifest.json",
+};
+
+export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#1A73E8" },
     { media: "(prefers-color-scheme: dark)", color: "#1f1f1f" },

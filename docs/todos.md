@@ -2,7 +2,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-26
+最后更新：2026-12-26（已按 2026 最新 Supabase 密钥体系更新）
 
 ## 项目概述
 
@@ -28,6 +28,8 @@
 - [x] **定时抓取架构**（GitHub Actions 每 2 小时调用 `/api/cron/fetch-feeds` + Supabase 存储，保留 5 天）
 - [x] **本地构建修复**：处理缺失环境变量的优雅降级（`.env.example` + 条件检查），`npm run build` 现已成功通过
 - [x] **新增 `.gitignore`**：忽略 `node_modules/`、`.next/`、`.env*`（保留 `.env.example`）、`.vercel`、`next-env.d.ts` 等本地与构建产物
+- [x] **修复 themeColor 警告**：将 `themeColor` 从 `metadata` 移到 `viewport` 导出，消除 Next.js 控制台警告
+- [x] **修复 favicon 404**：新增 `app/favicon.ico`，避免访问首页时浏览器请求 `/favicon.ico` 返回 404 并写入控制台 error
 
 ## 待办事项
 
@@ -104,9 +106,9 @@
 ## 下一步建议（优先级高）
 
 1. **在 Supabase SQL Editor 执行** `docs/create-feed-items.sql`（创建 `feed_items` 表 + 索引 + 策略）。
-2. 在 Vercel Dashboard **Settings > Environment Variables** 添加/确认：
+2. 在 Vercel Dashboard **Settings > Environment Variables** 添加/确认（2026 最新）：
    - `CRON_SECRET`（生成强随机字符串，例如 `openssl rand -hex 32`）
-   - `SUPABASE_SERVICE_ROLE_KEY`（从 Supabase Project Settings → API 复制 **service_role** key）
+   - `SUPABASE_SERVICE_ROLE_KEY`：优先使用新 **Secret Key**（`sb_secret_...`），或 Legacy `service_role` key（均在 Supabase Settings → API Keys 获取）
 3. 在 GitHub 仓库 **Settings > Secrets and variables > Actions** 添加 `CRON_SECRET`（值必须与 Vercel 完全一致）。
 4. 复制 `.env.example` 为 `.env.local` 并填写本地开发值，然后 `npm run dev` 测试。
 5. 手动触发 GitHub Workflow 测试抓取 → 前端应显示真实新闻 + AI 核心观点。
