@@ -96,7 +96,12 @@ async function generateCoreViewWithDeepSeek(title: string, content: string): Pro
 }
 
 export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources: number }> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl) {
+    console.warn('Supabase URL not configured, skipping feed storage');
+    return { inserted: 0, sources: 0 };
+  }
+
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
@@ -151,7 +156,12 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
 }
 
 export async function cleanupOldItems(): Promise<{ deleted: number }> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl) {
+    console.warn('Supabase URL not configured, skipping cleanup');
+    return { deleted: 0 };
+  }
+
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
   const supabase = createClient(supabaseUrl, serviceKey);
 

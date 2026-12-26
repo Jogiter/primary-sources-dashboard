@@ -44,7 +44,7 @@
 
 ---
 
-## 2. Supabase 免费项目创建与配置（邮箱魔法链接登录 + 订阅）
+## 2. Supabase 免费项目创建与配置（邮箱魔法链接登录 + 订阅 + Service Role Key）
 
 ### 免费计划说明（2026 年）
 Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
@@ -91,22 +91,32 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
    - **Site URL**：填 `https://primary-sources-dashboard.vercel.app`
    - **Redirect URLs**：添加 `https://primary-sources-dashboard.vercel.app/auth/callback` 以及本地开发地址（如 `http://localhost:3000/auth/callback`）
 
-#### 步骤 4：获取 API 密钥
+#### 步骤 4：获取 API 密钥（含 Service Role Key）
 1. 左侧菜单点击 **Project Settings**（齿轮图标）
 2. 点击 **API**
-3. 复制以下两项：
-   - **Project URL**（例如 `https://xxxxxxxxxxxx.supabase.co`）
-   - **Project API keys** → **anon** **public** key（长字符串，以 `eyJ` 开头）
+3. 复制以下**三项**（非常重要）：
+   - **Project URL**（例如 `https://xxxxxxxxxxxx.supabase.co`）—— 用于 `NEXT_PUBLIC_SUPABASE_URL`
+   - **Project API keys** → **anon** **public** key（以 `eyJ` 开头）—— 用于 `NEXT_PUBLIC_SUPABASE_ANON_KEY`（前端安全）
+   - **Project API keys** → **service_role** key（以 `eyJ` 开头，更长）—— 用于 `SUPABASE_SERVICE_ROLE_KEY`（仅服务端，拥有完整数据库权限，**必须保密**）
 
-#### 步骤 5：在 Vercel 配置环境变量
+**Service Role Key 说明**：
+- 它绕过所有 Row Level Security (RLS) 策略，允许 cron 任务安全地 upsert 和 delete `feed_items` 表。
+- 仅在 Vercel 环境变量和 GitHub Secrets 中使用，**绝不** 暴露到前端代码或浏览器。
+- 与 anon key 不同，它拥有管理员权限，因此必须像 API Key 一样严格保护。
+
+#### 步骤 5：在 Vercel 配置环境变量（新增 Service Role Key）
 1. 登录 [Vercel](https://vercel.com)
 2. 进入 `primary-sources-dashboard` 项目
 3. 点击 **Settings** → **Environment Variables**
-4. 添加两个变量（建议 Production、Preview、Development 都选）：
+4. 添加以下变量（建议 **Production**、**Preview**、**Development** 都选）：
    - **Key**: `NEXT_PUBLIC_SUPABASE_URL`  
-     **Value**: 第 4 步复制的 Project URL
+     **Value**: Project URL
    - **Key**: `NEXT_PUBLIC_SUPABASE_ANON_KEY`  
-     **Value**: 第 4 步复制的 anon public key
+     **Value**: anon public key
+   - **Key**: `SUPABASE_SERVICE_ROLE_KEY`  
+     **Value**: service_role key（**仅服务端使用**）
+   - **Key**: `CRON_SECRET`（强烈推荐）  
+     **Value**: 一个强随机字符串（至少 32 字符，例如使用 `openssl rand -hex 32` 生成）
 5. 点击 **Save**
 
 #### 步骤 6：重新部署
@@ -114,28 +124,37 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
 2. 对最新一次部署点击 **Redeploy**（或推送任意新 commit 触发自动部署）
 3. 等待部署完成
 
-#### 步骤 7：验证
+#### 步骤 7：验证（包含 cron 和 Service Role）
 1. 打开 https://primary-sources-dashboard.vercel.app
-2. 点击右上角「邮箱登录」
-3. 输入邮箱，点击发送魔法链接
-4. 查收邮件并点击链接，成功登录后应显示邮箱并出现订阅设置面板
+2. 点击右上角「邮箱登录」验证魔法链接是否正常。
+3. 检查顶部状态栏是否显示“AI 提炼已启用”（需配置 DEEPSEEK_API_KEY）。
+4. 触发一次 cron 测试（见下方 GitHub 部分），刷新页面确认出现真实新闻卡片和 AI 核心观点。
+5. 登录后确认出现订阅面板。
 
-### 注意事项
-- `NEXT_PUBLIC_` 前缀的变量会暴露到浏览器（anon key 设计上就是可公开的）
-- 免费套餐足够开发和小规模使用
-- 登录态由 Supabase 管理 cookie，服务端也可通过 `createClient()` 获取当前用户
-- 订阅偏好保存在用户的 `user_metadata` 中，无需额外建表
+### 注意事项（重点：Service Role Key）
+- `NEXT_PUBLIC_` 前缀的变量会暴露到浏览器（**仅** anon key 设计上安全，**绝不要** 把 service_role key 设为 NEXT_PUBLIC_）。
+- `SUPABASE_SERVICE_ROLE_KEY` 和 `CRON_SECRET` **仅用于服务端**（cron route 和 lib/feeds.ts），拥有完整数据库权限，必须严格保密。
+- Service Role Key 用于绕过 RLS，让 GitHub Actions / Vercel Cron 能安全写入 `feed_items` 表。
+- 免费套餐足够开发和小规模使用。
+- 登录态由 Supabase 管理 cookie，服务端也可通过 `createClient()` 获取当前用户。
+- 订阅偏好保存在用户的 `user_metadata` 中，无需额外建表。
 
 ---
 
-## 3. 完整启用检查清单
+## 3. 完整启用检查清单（含 Service Role Key）
 
-| 功能         | 所需环境变量                          | 状态判断方式                     |
-|----------------|---------------------------------------|-------------------------------|
-| 真实 AI 提炼   | `DEEPSEEK_API_KEY`（可选 `DEEPSEEK_MODEL`）         | 卡片出现 AI 标记，顶部提示已启用 |
-| 邮箱登录 + 订阅 | `NEXT_PUBLIC_SUPABASE_URL`<br>`NEXT_PUBLIC_SUPABASE_ANON_KEY` | 右上角可发送魔法链接并登录，登录后出现订阅面板 |
+| 功能              | 所需环境变量                                      | 状态判断方式                              |
+|-------------------|--------------------------------------------------|------------------------------------------|
+| 真实 AI 提炼      | `DEEPSEEK_API_KEY`（可选 `DEEPSEEK_MODEL`）      | 卡片出现 **AI** 徽章 + 顶部提示已启用     |
+| 邮箱登录 + 订阅   | `NEXT_PUBLIC_SUPABASE_URL`<br>`NEXT_PUBLIC_SUPABASE_ANON_KEY` | 右上角可发送魔法链接，登录后出现订阅面板 |
+| Cron 定时抓取 + 存储 | `SUPABASE_SERVICE_ROLE_KEY`<br>`CRON_SECRET`     | GitHub Actions 成功运行，无 401 错误；数据库有数据 |
+| 本地/生产构建     | 以上全部（或至少 URL + ANON）                    | `npm run build` 成功，无 "supabaseUrl is required" 错误 |
 
-两者都未配置时，站点仍可正常使用（AI 降级为本地提炼，登录按钮可点但发送会失败）。
+**Service Role Key 配置要点**：
+- 在 Supabase **Project Settings → API** 复制 **service_role** key。
+- 在 **Vercel** 和 **GitHub Secrets** 都添加 `SUPABASE_SERVICE_ROLE_KEY`。
+- 它允许 cron 任务绕过 RLS 安全地 upsert/delete 数据。
+- 绝不用于前端或公开变量。
 
 ---
 

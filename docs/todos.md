@@ -2,7 +2,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-21
+最后更新：2026-12-26
 
 ## 项目概述
 
@@ -22,10 +22,12 @@
 - [x] Vercel 关联与生产部署成功
 - [x] 构建类型修复与线上可访问
 - [x] **真实 RSS / 数据抓取管道**（API Route `/api/feeds` + 前端实时渲染）
-- [x] **核心观点提炼**（支持 DeepSeek Flash 真实文章阅读提炼 + 本地降级）
+- [x] **核心观点提炼**（支持 DeepSeek Flash 真实文章阅读提炼 + 本地降级，大白话中文）
 - [x] **邮箱登录**（Supabase Auth 魔法链接，环境变量已由用户配置）
 - [x] **订阅功能**（登录用户可选择方向并保存偏好；日报偏好已存，邮件发送待接入）
 - [x] **定时抓取架构**（GitHub Actions 每 2 小时调用 `/api/cron/fetch-feeds` + Supabase 存储，保留 5 天）
+- [x] **本地构建修复**：处理缺失环境变量的优雅降级（`.env.example` + 条件检查），`npm run build` 现已成功通过
+- [x] **新增 `.gitignore`**：忽略 `node_modules/`、`.next/`、`.env*`（保留 `.env.example`）、`.vercel`、`next-env.d.ts` 等本地与构建产物
 
 ## 待办事项
 
@@ -99,9 +101,14 @@
 - **Agent 反馈与学习日志**：`FEEDBACK.md`
 - **定时任务**：`.github/workflows/fetch-feeds.yml`、`docs/create-feed-items.sql`
 
-## 下一步建议
+## 下一步建议（优先级高）
 
-1. 在 GitHub 添加 `CRON_SECRET` Secret，启用每 2 小时自动抓取
-2. 在 Supabase 执行 `docs/create-feed-items.sql` 创建表
-3. 在 Vercel 确认已设置 `CRON_SECRET` 与 `SUPABASE_SERVICE_ROLE_KEY`
-4. 其他低优先级优化（个人仪表盘、历史记录等）
+1. **在 Supabase SQL Editor 执行** `docs/create-feed-items.sql`（创建 `feed_items` 表 + 索引 + 策略）。
+2. 在 Vercel Dashboard **Settings > Environment Variables** 添加/确认：
+   - `CRON_SECRET`（生成强随机字符串，例如 `openssl rand -hex 32`）
+   - `SUPABASE_SERVICE_ROLE_KEY`（从 Supabase Project Settings → API 复制 **service_role** key）
+3. 在 GitHub 仓库 **Settings > Secrets and variables > Actions** 添加 `CRON_SECRET`（值必须与 Vercel 完全一致）。
+4. 复制 `.env.example` 为 `.env.local` 并填写本地开发值，然后 `npm run dev` 测试。
+5. 手动触发 GitHub Workflow 测试抓取 → 前端应显示真实新闻 + AI 核心观点。
+
+本地构建已验证通过（无 env vars 时返回空列表 + 提示）。配置完成后站点将完全可用。

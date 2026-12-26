@@ -7,8 +7,21 @@ export const revalidate = 60;
 const sourceMap = new Map(sources.map((s) => [s.id, s]));
 
 export async function GET() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !anonKey) {
+    // Graceful fallback when env vars not set (local build / no Supabase)
+    return NextResponse.json({
+      items: [],
+      count: 0,
+      fetchedAt: new Date().toISOString(),
+      sourcesAttempted: 0,
+      aiEnabled: !!process.env.DEEPSEEK_API_KEY,
+      note: 'Supabase not configured - configure NEXT_PUBLIC_SUPABASE_URL and ANON_KEY or run create-feed-items.sql',
+    });
+  }
+
   const supabase = createClient(supabaseUrl, anonKey);
 
   const cutoff = new Date();
