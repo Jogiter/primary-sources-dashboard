@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import Parser from 'rss-parser';
+import { cleanSnippet, isSnippetTooShort } from '@/lib/briefing';
 import { sources } from '@/lib/sources';
 
 const parser = new Parser({
@@ -31,6 +32,25 @@ function extractCoreViewLocal(title: string, snippet: string): string {
   let core = sentences[0] || sn;
   if (core.length > 160) core = core.slice(0, 150).trim() + '…';
   return `核心观点：${core}`;
+}
+
+const ARTICLE_FETCH_CONCURRENCY = 3;
+let articleFetchesInFlight = 0;
+const articleFetchWaiters: Array<() => void> = [];
+
+async function withArticleFetchSlot<T>(work: () => Promise<T>): Promise<T> {
+  while (articleFetchesInFlight >= ARTICLE_FETCH_CONCURRENCY) {
+    await new Promise<void>((resolve) => {
+      articleFetchWaiters.push(resolve);
+    });
+  }
+  articleFetchesInFlight += 1;
+  try {
+    return await work();
+  } finally {
+    articleFetchesInFlight -= 1;
+    articleFetchWaiters.shift()?.();
+  }
 }
 
 async function fetchArticleText(url: string): Promise<string> {
@@ -122,13 +142,18 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
           for (const item of rawItems) {
             const title = item.title?.trim() || 'Untitled';
             const link = item.link || source.url;
-            const contentSnippet = (item.contentSnippet || item.content || item.summary || '')
-              .replace(/<[^>]*>/g, '')
-              .slice(0, 280);
+            const contentSnippet = cleanSnippet(
+              (item.contentSnippet || item.content || item.summary || '').replace(/<[^>]*>/g, '')
+            ).slice(0, 280);
             const pubDate = item.pubDate || item.isoDate || null;
 
-            // Skip full article fetch for speed; use snippet for AI
-            const aiView = await generateCoreViewWithDeepSeek(title, contentSnippet);
+            let modelInput = contentSnippet;
+            if (process.env.DEEPSEEK_API_KEY && isSnippetTooShort(contentSnippet) && link) {
+              const articleText = await withArticleFetchSlot(() => fetchArticleText(link));
+              if (articleText) modelInput = articleText;
+            }
+
+            const aiView = await generateCoreViewWithDeepSeek(title, modelInput);
 
             const row: FeedItem = {
               source_id: source.id,
@@ -136,7 +161,7 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
               link,
               pub_date: pubDate,
               content_snippet: contentSnippet,
-              core_view: aiView || extractCoreViewLocal(title, contentSnippet),
+              core_view: aiView || extractCoreViewLocal(title, cleanSnippet(modelInput) || contentSnippet),
               ai_generated: !!aiView,
               category: source.category,
               language: source.language,

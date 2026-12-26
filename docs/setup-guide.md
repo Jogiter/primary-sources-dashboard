@@ -4,20 +4,20 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-26
+最后更新：2026-12-26（对齐 cron 提炼与短摘要原文抓取）
 
 ---
 
 ## 1. DeepSeek Flash API Key 配置（核心观点提炼）
 
 ### 当前实现逻辑
-- 代码位置：`app/api/feeds/route.ts`
+- 提炼发生在 cron 路径：`lib/feeds.ts` 的 `fetchAndStoreFeeds()`，由 `/api/cron/fetch-feeds` 触发。`/api/feeds` 只读取已入库结果。
 - 当环境变量 `DEEPSEEK_API_KEY` 存在时：
-  1. 尝试抓取新闻原文页面并提取文本（超时 7 秒，最多约 3500 字符）
-  2. 将标题 + 内容发送给 DeepSeek Flash，生成 1-2 句核心观点（帮助读者一眼判断是否值得深读）
-  3. 成功则标记 `aiGenerated: true`，前端显示 AI 徽章
-- 无 Key、抓取失败或 API 调用失败时，自动降级到本地规则提炼（取摘要第一句）
-- 结果随 `/api/feeds` 一起缓存（`revalidate = 600`，即 10 分钟）
+  1. 先用 RSS 摘要。摘要清洗后短于 100 字时，再调用 `fetchArticleText()` 抓取原文（超时 7 秒，最多约 3500 字符）。原文抓取并发上限为 3。
+  2. 将标题 + 可用文本发送给 DeepSeek Flash，生成 1-2 句核心观点。
+  3. 成功则标记 `ai_generated: true`，前端显示 AI 徽章。
+- 无 Key 时不抓原文，直接走本地规则提炼。有 Key 但原文抓取失败或模型调用失败时，同样降级到本地规则（取可用文本第一句）。
+- `/api/feeds` 的 `revalidate = 60`。页面展示依赖库里已写入的条目。
 - 默认模型：`deepseek-flash`（当前最新 Flash 模型 DeepSeek-V4.1-Flash-1214，可通过 `DEEPSEEK_MODEL` 覆盖）
 - API 端点：`https://api.deepseek.com/chat/completions`（OpenAI 兼容格式）
 
@@ -156,7 +156,7 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
 ---
 
 ## 4. 相关文件
-- AI 提炼：`app/api/feeds/route.ts`
+- AI 提炼：`lib/feeds.ts`（cron 写入）；读取：`app/api/feeds/route.ts`
 - 登录组件：`components/AuthButton.tsx`
 - 订阅面板：`components/SubscriptionPanel.tsx`
 - Supabase 客户端：`lib/supabase/client.ts`

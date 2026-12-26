@@ -2,7 +2,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-26（已按 2026 最新 Supabase 密钥体系更新）
+最后更新：2026-12-26（首页改为按方向分组的今日简报）
 
 ## 项目概述
 
@@ -30,6 +30,12 @@
 - [x] **新增 `.gitignore`**：忽略 `node_modules/`、`.next/`、`.env*`（保留 `.env.example`）、`.vercel`、`next-env.d.ts` 等本地与构建产物
 - [x] **修复 themeColor 警告**：将 `themeColor` 从 `metadata` 移到 `viewport` 导出，消除 Next.js 控制台警告
 - [x] **修复 favicon 404**：新增 `app/favicon.ico`，避免访问首页时浏览器请求 `/favicon.ico` 返回 404 并写入控制台 error
+- [x] **首页改为按方向分组的今日简报**：核心观点置于标题之上；按 `AI一手`、`国际通讯社`、`中国官方`、`投资市场`、`科技开发者` 分组；每组先显示有限条目，可展开其余
+- [x] **补齐 Material token 并统一控件样式**：定义 surface-container、primary-container、outline、outline-variant；搜索、筛选、登录共用同一套间距和按钮
+- [x] **卡片降噪**：去掉 Hacker News 的 Article URL / Comments URL 摘要；标题型条目缩短展示；AI 徽章与日期分开
+- [x] **信源健康度**：状态行附近列出当前结果里没有条目的来源；Yahoo Finance 与 arXiv RSS 已改到可解析地址；Meta AI 查询窗口改为 14 天
+- [x] **短摘要再抓原文**：cron 在摘要过短且已配置 `DEEPSEEK_API_KEY` 时调用 `fetchArticleText()`，并发上限 3；无 Key 或失败时仍走本地降级
+- [x] **登录后默认订阅流**：已保存 `subscribedCategories` 时，首页默认只显示这些方向；未登录仍可阅读全部
 
 ## 待办事项
 
@@ -51,9 +57,9 @@
   - 前端从实时数据渲染（替换当前静态示例）
 
 - [x] **核心观点提炼**
-  - 对每条新闻尝试抓取原文后使用 DeepSeek Flash 进行真实阅读提炼（1-2 句核心观点，帮助一眼判断是否值得深读）
+  - cron 写入时，摘要过短且已配置 Key 则先抓原文，再交给 DeepSeek Flash
   - 无 `DEEPSEEK_API_KEY` 或调用失败时自动降级到本地规则提炼
-  - 结果随 feeds API 缓存（10 分钟）
+  - `/api/feeds` 读取已入库结果
   - 前端卡片显示 AI 标记
 
 - [x] **邮箱登录**
@@ -76,7 +82,7 @@
   - 科技/开发者信源（Hacker News、arXiv、GitHub Blog 等）
 
 - [x] **多栏/分类展示**
-  - 按方向分组展示
+  - 首页按方向分组展示，每组先显示有限条目
   - 支持筛选、搜索、置顶/收藏（localStorage）
 
 - [x] **性能与现代化优化**
@@ -99,6 +105,7 @@
 - 信源配置：`lib/sources.ts`
 - RSS API：`app/api/feeds/route.ts`
 - **设置指南（AI Key + Supabase）**：`docs/setup-guide.md`
+- **优化方向汇总**：`docs/optimization-directions.md`
 - **Agent 偏好与规则**：`AGENTS.md`
 - **Agent 反馈与学习日志**：`FEEDBACK.md`
 - **定时任务**：`.github/workflows/fetch-feeds.yml`、`docs/create-feed-items.sql`

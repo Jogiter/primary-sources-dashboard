@@ -1,20 +1,27 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import AuthButton from '@/components/AuthButton';
 import SubscriptionPanel from '@/components/SubscriptionPanel';
+import {
+  CATEGORY_ORDER,
+  cleanCoreView,
+  cleanSnippet,
+  deriveSourceHealth,
+  groupByCategory,
+  isTitleOnlyItem,
+  itemMatchesSearch,
+  missingSources,
+  orderedCategories,
+  type FeedItem,
+} from '@/lib/briefing';
+import { sources } from '@/lib/sources';
+import { createClient } from '@/lib/supabase/client';
 
-interface FeedItem {
-  title: string;
-  link: string;
-  pubDate: string | null;
-  contentSnippet: string;
-  coreView: string;
-  aiGenerated?: boolean;
-  sourceId: string;
-  sourceName: string;
-  category: string;
-  language: 'en' | 'zh';
+function readSubscribedCategories(metadata: Record<string, unknown> | undefined): string[] {
+  const value = metadata?.subscribedCategories;
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is string => typeof entry === 'string');
 }
 
 export default function Home() {
@@ -28,6 +35,9 @@ export default function Home() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [showOnlyFavorites, setShowOnlyFavorites] = useState(false);
+  const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
+  const [subscribedCategories, setSubscribedCategories] = useState<string[]>([]);
+  const [useSubscriptionDefault, setUseSubscriptionDefault] = useState(true);
 
   useEffect(() => {
     const saved = localStorage.getItem('source-favorites');
@@ -59,25 +69,57 @@ export default function Home() {
     loadFeeds();
   }, []);
 
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      return;
+    }
+
+    const supabase = createClient();
+
+    const applyUser = (metadata: Record<string, unknown> | undefined) => {
+      const next = readSubscribedCategories(metadata);
+      setSubscribedCategories(next);
+      setUseSubscriptionDefault(next.length > 0);
+      setSelectedCategory(null);
+    };
+
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      applyUser(user?.user_metadata);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      applyUser(session?.user?.user_metadata);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
   const categories = useMemo(() => {
-    const cats = new Set(items.map((i) => i.category));
-    return Array.from(cats).sort();
+    const present = new Set(items.map((item) => item.category));
+    const known = CATEGORY_ORDER.filter((category) => present.has(category));
+    const extra = orderedCategories([...present].filter((category) => !CATEGORY_ORDER.includes(category as typeof CATEGORY_ORDER[number])));
+    return [...known, ...extra];
   }, [items]);
+
+  const sourceHealth = useMemo(() => deriveSourceHealth(sources, items), [items]);
+  const emptySources = useMemo(() => missingSources(sourceHealth), [sourceHealth]);
 
   const filtered = useMemo(() => {
     return items.filter((item) => {
-      const matchesSearch =
-        !search ||
-        item.title.toLowerCase().includes(search.toLowerCase()) ||
-        item.sourceName.toLowerCase().includes(search.toLowerCase()) ||
-        item.category.toLowerCase().includes(search.toLowerCase()) ||
-        item.contentSnippet.toLowerCase().includes(search.toLowerCase()) ||
-        (item.coreView && item.coreView.toLowerCase().includes(search.toLowerCase()));
-      const matchesCategory = !selectedCategory || item.category === selectedCategory;
+      const matchesSearch = itemMatchesSearch(item, search);
+      const matchesCategory = selectedCategory
+        ? item.category === selectedCategory
+        : !(useSubscriptionDefault && subscribedCategories.length > 0) ||
+          subscribedCategories.includes(item.category);
       const matchesFav = !showOnlyFavorites || favorites.includes(item.sourceId);
       return matchesSearch && matchesCategory && matchesFav;
     });
-  }, [items, search, selectedCategory, showOnlyFavorites, favorites]);
+  }, [items, search, selectedCategory, showOnlyFavorites, favorites, subscribedCategories, useSubscriptionDefault]);
+
+  const sections = useMemo(
+    () => groupByCategory(filtered, new Set(expandedCategories)),
+    [filtered, expandedCategories]
+  );
 
   const toggleFavorite = (sourceId: string) => {
     setFavorites((prev) =>
@@ -99,19 +141,28 @@ export default function Home() {
     }
   };
 
+  const showingSubscriptionDefault =
+    useSubscriptionDefault && subscribedCategories.length > 0 && selectedCategory === null;
+
+  const handlePreferencesChange = useCallback((next: string[]) => {
+    setSubscribedCategories(next);
+    setUseSubscriptionDefault(next.length > 0);
+    setSelectedCategory(null);
+  }, []);
+
   return (
-    <main style={{ padding: '1rem', maxWidth: '1200px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+    <main className="page-shell">
+      <div className="page-header">
         <div>
           <h1 className="md-typescale-headline-medium" style={{ margin: 0 }}>一手信源仪表盘</h1>
-          <p style={{ margin: '0.25rem 0 0' }}>多方向实时一手新闻 · 核心观点提炼 · 原始链接</p>
+          <p className="page-kicker">多方向实时一手新闻 · 核心观点提炼 · 原始链接</p>
         </div>
         <AuthButton />
       </div>
 
-      <SubscriptionPanel />
+      <SubscriptionPanel onPreferencesChange={handlePreferencesChange} />
 
-      <p style={{ fontSize: '0.9rem', opacity: 0.8 }}>
+      <p className="status-line">
         {loading
           ? '正在抓取实时 RSS 数据...'
           : fetchedAt
@@ -119,55 +170,44 @@ export default function Home() {
           : '实时信源已接入'}
       </p>
 
-      {error && (
-        <p style={{ color: '#d32f2f', margin: '1rem 0' }}>{error}</p>
+      {!loading && emptySources.length > 0 && (
+        <p className="source-health">
+          本次无条目：{emptySources.map((source) => source.name).join('、')}
+        </p>
       )}
 
-      <div style={{ margin: '1.5rem 0', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+      {showingSubscriptionDefault && (
+        <p className="source-health">已按订阅方向显示：{subscribedCategories.join('、')}</p>
+      )}
+
+      {error && <p className="error-text">{error}</p>}
+
+      <div className="toolbar">
         <label htmlFor="search" style={{ position: 'absolute', left: '-9999px' }}>搜索新闻</label>
         <input
           id="search"
+          className="search-input"
           type="search"
           placeholder="搜索标题、来源、分类或核心观点..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{
-            padding: '0.5rem 0.75rem',
-            borderRadius: '8px',
-            border: '1px solid #ccc',
-            minWidth: '220px',
-            fontSize: '1rem',
-            background: 'var(--md-sys-color-surface)',
-            color: 'var(--md-sys-color-on-surface)',
-          }}
           aria-label="搜索新闻"
         />
 
         <button
+          className={`btn ${showOnlyFavorites ? 'btn-filled' : 'btn-outline'}`}
           onClick={() => setShowOnlyFavorites(!showOnlyFavorites)}
-          style={{
-            padding: '0.5rem 1rem',
-            borderRadius: '20px',
-            border: '1px solid var(--md-sys-color-primary)',
-            background: showOnlyFavorites ? 'var(--md-sys-color-primary)' : 'transparent',
-            color: showOnlyFavorites ? 'var(--md-sys-color-on-primary)' : 'var(--md-sys-color-primary)',
-            cursor: 'pointer',
-          }}
           aria-pressed={showOnlyFavorites}
         >
           {showOnlyFavorites ? '只看收藏来源' : '收藏筛选'}
         </button>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <div className="chip-row">
           <button
-            onClick={() => setSelectedCategory(null)}
-            style={{
-              padding: '0.4rem 0.8rem',
-              borderRadius: '16px',
-              border: '1px solid #aaa',
-              background: selectedCategory === null ? 'var(--md-sys-color-primary)' : 'transparent',
-              color: selectedCategory === null ? 'var(--md-sys-color-on-primary)' : 'inherit',
-              cursor: 'pointer',
+            className={`chip ${selectedCategory === null && !showingSubscriptionDefault ? 'chip-active' : ''}`}
+            onClick={() => {
+              setSelectedCategory(null);
+              setUseSubscriptionDefault(false);
             }}
           >
             全部
@@ -175,14 +215,10 @@ export default function Home() {
           {categories.map((cat) => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(selectedCategory === cat ? null : cat)}
-              style={{
-                padding: '0.4rem 0.8rem',
-                borderRadius: '16px',
-                border: '1px solid #aaa',
-                background: selectedCategory === cat ? 'var(--md-sys-color-primary)' : 'transparent',
-                color: selectedCategory === cat ? 'var(--md-sys-color-on-primary)' : 'inherit',
-                cursor: 'pointer',
+              className={`chip ${selectedCategory === cat ? 'chip-active' : ''}`}
+              onClick={() => {
+                setSelectedCategory(selectedCategory === cat ? null : cat);
+                setUseSubscriptionDefault(false);
               }}
             >
               {cat}
@@ -195,66 +231,82 @@ export default function Home() {
 
       {!loading && filtered.length === 0 && <p>没有匹配的新闻条目。</p>}
 
-      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
-        {filtered.map((item, idx) => (
-          <md-card key={`${item.sourceId}-${idx}-${item.link}`} style={{ padding: '1rem' }}>
-            <div slot="headline" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-              <span style={{ fontWeight: 500 }}>{item.title}</span>
-              <button
-                onClick={() => toggleFavorite(item.sourceId)}
-                aria-label={favorites.includes(item.sourceId) ? '取消收藏来源' : '收藏来源'}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  fontSize: '1.25rem',
-                  cursor: 'pointer',
-                  color: favorites.includes(item.sourceId) ? '#e91e63' : 'inherit',
-                  flexShrink: 0,
-                }}
-              >
-                {favorites.includes(item.sourceId) ? '★' : '☆'}
-              </button>
+      {sections.map((section) => {
+        const visibleItems = section.items.slice(0, section.visibleCount);
+        const hiddenCount = section.items.length - visibleItems.length;
+        return (
+          <section key={section.category} className="category-section">
+            <div className="category-heading">
+              <h2>{section.category}</h2>
+              <span className="status-line">{section.items.length} 条</span>
             </div>
-            <div slot="subhead" style={{ marginTop: '0.25rem', fontSize: '0.85rem', opacity: 0.85 }}>
-              {item.sourceName} · {item.category} · {item.language === 'zh' ? '中文' : 'EN'}
-              {item.pubDate && ` · ${formatDate(item.pubDate)}`}
-              {item.aiGenerated && (
-                <span style={{ marginLeft: '0.4rem', padding: '0.1rem 0.4rem', borderRadius: '4px', background: 'var(--md-sys-color-primary-container)', fontSize: '0.7rem' }}>
-                  AI
-                </span>
-              )}
-            </div>
+            <div className="card-grid">
+              {visibleItems.map((item, idx) => {
+                const snippet = cleanSnippet(item.contentSnippet);
+                const coreView = cleanCoreView(item.coreView);
+                const titleOnly = isTitleOnlyItem(item);
+                const favorited = favorites.includes(item.sourceId);
+                return (
+                  <md-card
+                    key={`${item.sourceId}-${idx}-${item.link}`}
+                    className={titleOnly ? 'feed-card feed-card-compact' : 'feed-card'}
+                  >
+                    {coreView && <div className="core-view">{coreView}</div>}
 
-            {item.coreView && (
-              <div
-                style={{
-                  margin: '0.75rem 0',
-                  padding: '0.6rem 0.75rem',
-                  background: 'var(--md-sys-color-surface-container)',
-                  borderRadius: '8px',
-                  fontSize: '0.9rem',
-                  lineHeight: 1.45,
-                  borderLeft: '3px solid var(--md-sys-color-primary)',
-                }}
-              >
-                {item.coreView}
+                    <div slot="headline" className="card-headline">
+                      <span className={coreView ? 'card-title card-title-secondary' : 'card-title'}>
+                        {item.title}
+                      </span>
+                      <button
+                        className={`favorite-btn ${favorited ? 'favorite-btn-on' : ''}`}
+                        onClick={() => toggleFavorite(item.sourceId)}
+                        aria-label={favorited ? '取消收藏来源' : '收藏来源'}
+                      >
+                        {favorited ? '★' : '☆'}
+                      </button>
+                    </div>
+
+                    <div slot="subhead" className="card-meta">
+                      <span>
+                        {item.sourceName} · {item.category} · {item.language === 'zh' ? '中文' : 'EN'}
+                      </span>
+                      {item.pubDate && <span>{formatDate(item.pubDate)}</span>}
+                      {item.aiGenerated && <span className="ai-badge">AI</span>}
+                    </div>
+
+                    {!titleOnly && snippet && (
+                      <div className="card-snippet">
+                        {snippet.slice(0, 140)}
+                        {snippet.length > 140 ? '…' : ''}
+                      </div>
+                    )}
+
+                    <div slot="actions" className="card-actions">
+                      <md-text-button href={item.link} target="_blank" rel="noopener noreferrer">
+                        阅读原文
+                      </md-text-button>
+                    </div>
+                  </md-card>
+                );
+              })}
+            </div>
+            {hiddenCount > 0 && (
+              <div className="expand-row">
+                <button
+                  className="btn btn-outline"
+                  onClick={() =>
+                    setExpandedCategories((prev) =>
+                      prev.includes(section.category) ? prev : [...prev, section.category]
+                    )
+                  }
+                >
+                  展开其余 {hiddenCount} 条
+                </button>
               </div>
             )}
-
-            {item.contentSnippet && (
-              <div style={{ margin: '0.5rem 0', fontSize: '0.85rem', opacity: 0.75, lineHeight: 1.4 }}>
-                {item.contentSnippet.slice(0, 140)}{item.contentSnippet.length > 140 ? '…' : ''}
-              </div>
-            )}
-
-            <div slot="actions" style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
-              <md-text-button href={item.link} target="_blank" rel="noopener noreferrer">
-                阅读原文
-              </md-text-button>
-            </div>
-          </md-card>
-        ))}
-      </div>
+          </section>
+        );
+      })}
     </main>
   );
 }

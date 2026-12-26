@@ -56,18 +56,9 @@ export default function AuthButton() {
 
   if (user) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+      <div className="auth-session">
         <span style={{ fontSize: '0.9rem' }}>{user.email}</span>
-        <button
-          onClick={handleLogout}
-          style={{
-            padding: '0.4rem 0.8rem',
-            borderRadius: '20px',
-            border: '1px solid var(--md-sys-color-outline)',
-            background: 'transparent',
-            cursor: 'pointer',
-          }}
-        >
+        <button className="btn" onClick={handleLogout}>
           退出
         </button>
       </div>
@@ -77,61 +68,27 @@ export default function AuthButton() {
   return (
     <div>
       {!showForm ? (
-        <button
-          onClick={() => setShowForm(true)}
-          style={{
-            padding: '0.5rem 1rem',
-            borderRadius: '20px',
-            border: '1px solid var(--md-sys-color-primary)',
-            background: 'var(--md-sys-color-primary)',
-            color: 'var(--md-sys-color-on-primary)',
-            cursor: 'pointer',
-          }}
-        >
+        <button className="btn btn-filled" onClick={() => setShowForm(true)}>
           邮箱登录
         </button>
       ) : (
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxWidth: '320px' }}>
+        <form className="auth-form" onSubmit={handleLogin}>
           <input
+            className="auth-input"
             type="email"
             placeholder="输入邮箱"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid #ccc',
-              fontSize: '1rem',
-              background: 'var(--md-sys-color-surface)',
-              color: 'var(--md-sys-color-on-surface)',
-            }}
           />
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                padding: '0.5rem 1rem',
-                borderRadius: '20px',
-                border: 'none',
-                background: 'var(--md-sys-color-primary)',
-                color: 'var(--md-sys-color-on-primary)',
-                cursor: loading ? 'not-allowed' : 'pointer',
-              }}
-            >
+          <div className="auth-actions">
+            <button className="btn btn-filled" type="submit" disabled={loading}>
               {loading ? '发送中...' : '发送魔法链接'}
             </button>
             <button
+              className="btn"
               type="button"
               onClick={() => { setShowForm(false); setMessage(''); }}
-              style={{
-                padding: '0.5rem 1rem',
-                borderRadius: '20px',
-                border: '1px solid #aaa',
-                background: 'transparent',
-                cursor: 'pointer',
-              }}
             >
               取消
             </button>
