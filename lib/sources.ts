@@ -3,6 +3,8 @@ export interface Source {
   name: string;
   category: string;
   rss?: string;
+  /** 无 RSS 时由 cron 用原生抓取（见 lib/anthropic-feed.ts） */
+  feedType?: 'anthropic-html';
   url: string;
   language: 'en' | 'zh';
   description?: string;
@@ -32,10 +34,10 @@ export const sources: Source[] = [
     id: 'anthropic',
     name: 'Anthropic',
     category: 'AI一手',
-    rss: 'https://news.google.com/rss/search?q=when:7d+site:anthropic.com&hl=en-US&gl=US&ceid=US:en',
+    feedType: 'anthropic-html',
     url: 'https://www.anthropic.com/news',
     language: 'en',
-    description: 'Anthropic 官方新闻（Google News 代理）',
+    description: 'Anthropic 官方新闻（anthropic.com 列表页抓取，直链）',
   },
   {
     id: 'meta-ai',
@@ -52,10 +54,10 @@ export const sources: Source[] = [
     id: 'reuters',
     name: 'Reuters',
     category: '国际通讯社',
-    rss: 'https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en',
-    url: 'https://www.reuters.com',
+    url: 'https://www.reuters.com/world',
     language: 'en',
-    description: '路透社（Google News 代理）',
+    description:
+      '路透社世界新闻；配置 RSSHUB_BASE_URL 时用自建 RSSHub 直链，否则 Google News 世界版代理',
   },
   {
     id: 'ap',

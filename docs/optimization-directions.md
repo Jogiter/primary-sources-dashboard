@@ -4,7 +4,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-26（六项首页优化已落地）
+最后更新：2026-12-27（第一批入库规则已落地，首页分组未改）
 
 ## 已选定的首页形态
 
@@ -26,7 +26,7 @@
 - 改 RSS 地址后，首页要等 cron 写入新条目，Yahoo Finance 和 arXiv 才会出现在当前结果里。
 - Meta AI 在评估当天，`ai.meta.com` 最近 5 天没有可展示帖子。窗口放宽后，若仍无 5 天内条目，健康度提示会继续列出 Meta AI。
 - 收藏仍作用在来源，不在单条新闻。
-- 部分核心观点仍会写「不值得细看」。
+- 部分核心观点仍会写「不值得细看」。第一批入库规则见 `docs/source-quality-optimization.md`；新规则只影响下次 cron 写入，旧的 5 天库存不会立刻消失。
 
 ## 建议暂缓
 
@@ -40,6 +40,8 @@
 - 简报辅助函数：`lib/briefing.ts`
 - 全局样式：`app/globals.css`
 - 抓取与提炼：`lib/feeds.ts`
+- 入库过滤与限额：`lib/ingest.ts`
 - 信源配置：`lib/sources.ts`
 - 订阅面板：`components/SubscriptionPanel.tsx`
 - 代办事项：`docs/todos.md`
+- 信息质量优化方案：`docs/source-quality-optimization.md`

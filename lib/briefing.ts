@@ -83,15 +83,19 @@ function compactText(value: string): string {
   return normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
-export function isTitleOnlyItem(item: FeedItem): boolean {
-  const snippet = cleanSnippet(item.contentSnippet);
-  if (!snippet) return true;
+export function isTitleOnlyContent(title: string, snippet: string): boolean {
+  const cleaned = cleanSnippet(snippet);
+  if (!cleaned) return true;
 
-  const title = compactText(item.title);
-  const sn = compactText(snippet);
-  if (!sn) return true;
-  if (sn === title) return true;
-  return title.includes(sn) || sn.includes(title);
+  const compactTitle = compactText(title);
+  const compactSnippet = compactText(cleaned);
+  if (!compactSnippet) return true;
+  if (compactSnippet === compactTitle) return true;
+  return compactTitle.includes(compactSnippet) || compactSnippet.includes(compactTitle);
+}
+
+export function isTitleOnlyItem(item: FeedItem): boolean {
+  return isTitleOnlyContent(item.title, item.contentSnippet);
 }
 
 export function categoryRank(category: string): number {

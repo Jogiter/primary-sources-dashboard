@@ -2,7 +2,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-26（首页改为按方向分组的今日简报）
+最后更新：2026-12-27（第一批入库过滤与每源 6 条）
 
 ## 项目概述
 
@@ -36,6 +36,8 @@
 - [x] **信源健康度**：状态行附近列出当前结果里没有条目的来源；Yahoo Finance 与 arXiv RSS 已改到可解析地址；Meta AI 查询窗口改为 14 天
 - [x] **短摘要再抓原文**：cron 在摘要过短且已配置 `DEEPSEEK_API_KEY` 时调用 `fetchArticleText()`，并发上限 3；无 Key 或失败时仍走本地降级
 - [x] **登录后默认订阅流**：已保存 `subscribedCategories` 时，首页默认只显示这些方向；未登录仍可阅读全部
+- [x] **第一批入库质量**：`lib/ingest.ts` 在写入前丢掉占位标题、体育比分、天气出行、地方转载、剧评和生活方式稿；每源按发布时间取 6 条；`news.google.com` 链接不抓原文；标题型条目的核心观点改用标题。旧的 5 天库存要等过期或下次 cron 写入后才会变化
+- [x] **第二批换源（Anthropic + Reuters）**：Anthropic 改为 `lib/anthropic-feed.ts` 抓取官网列表直链；Reuters 默认 Google News `reuters.com/world`，可选 `RSSHUB_BASE_URL` 走自建 RSSHub。占位标题规则覆盖 `- Financial Times` 等 Google News 格式。第三批去重尚未做
 
 ## 待办事项
 
@@ -106,6 +108,7 @@
 - RSS API：`app/api/feeds/route.ts`
 - **设置指南（AI Key + Supabase）**：`docs/setup-guide.md`
 - **优化方向汇总**：`docs/optimization-directions.md`
+- **信息质量优化方案**：`docs/source-quality-optimization.md`
 - **Agent 偏好与规则**：`AGENTS.md`
 - **Agent 反馈与学习日志**：`FEEDBACK.md`
 - **定时任务**：`.github/workflows/fetch-feeds.yml`、`docs/create-feed-items.sql`

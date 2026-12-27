@@ -115,6 +115,7 @@ Supabase Free 计划对个人仪表盘完全够用，**无需付费**：
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` → anon / publishable key
    - `SUPABASE_SERVICE_ROLE_KEY` → 你复制的 **Secret Key**（`sb_secret_...`）或 Legacy service_role key
    - `CRON_SECRET`（强烈推荐） → 一个强随机字符串（建议 `openssl rand -hex 32` 生成）
+   - `RSSHUB_BASE_URL`（可选） → 自建 RSSHub 根地址，无尾部斜杠；配置后 Reuters 使用 `reuters/world` 直链。未配置时仍走 Google News 世界版代理
 3. 保存后，对最新 Deployment 执行 **Redeploy**。
 
 #### 步骤 6：重新部署

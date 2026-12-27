@@ -1,6 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
 import Parser from 'rss-parser';
 import { cleanSnippet, isSnippetTooShort } from '@/lib/briefing';
+import {
+  canFetchArticle,
+  isTitleOnlyContent,
+  selectIngestItems,
+  titleOnlyCoreView,
+} from '@/lib/ingest';
+import { fetchAnthropicNewsItems } from '@/lib/anthropic-feed';
+import { resolveSourceRssUrl } from '@/lib/source-rss';
 import { sources } from '@/lib/sources';
 
 const parser = new Parser({
@@ -125,7 +133,9 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
-  const sourcesWithRss = sources.filter((s) => s.rss);
+  const sourcesWithRss = sources.filter(
+    (s) => s.feedType === 'anthropic-html' || !!resolveSourceRssUrl(s)
+  );
   let inserted = 0;
 
   // Process sources in parallel with limited concurrency
@@ -135,25 +145,72 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
     await Promise.all(
       batch.map(async (source) => {
         try {
-          const feed = await parser.parseURL(source.rss!);
-          // Take fewer items for speed (cron every 2h doesn't need 20)
-          const rawItems = (feed.items || []).slice(0, 20);
+          let mapped: Array<{
+            sourceId: string;
+            title: string;
+            link: string;
+            snippet: string;
+            pubDate: string | null;
+            contentSnippet: string;
+          }>;
 
-          for (const item of rawItems) {
+          if (source.feedType === 'anthropic-html') {
+            const anthropicItems = await fetchAnthropicNewsItems();
+            mapped = anthropicItems.map((item) => ({
+              ...item,
+              contentSnippet: item.snippet,
+            }));
+          } else {
+            const rssUrl = resolveSourceRssUrl(source);
+            if (!rssUrl) return;
+            const feed = await parser.parseURL(rssUrl);
+            mapped = (feed.items || []).map((item) => {
             const title = item.title?.trim() || 'Untitled';
             const link = item.link || source.url;
             const contentSnippet = cleanSnippet(
               (item.contentSnippet || item.content || item.summary || '').replace(/<[^>]*>/g, '')
             ).slice(0, 280);
             const pubDate = item.pubDate || item.isoDate || null;
+            return {
+              sourceId: source.id,
+              title,
+              link,
+              snippet: contentSnippet,
+              pubDate,
+              contentSnippet,
+            };
+          });
+          }
+          const rawItems = selectIngestItems(mapped);
 
-            let modelInput = contentSnippet;
-            if (process.env.DEEPSEEK_API_KEY && isSnippetTooShort(contentSnippet) && link) {
-              const articleText = await withArticleFetchSlot(() => fetchArticleText(link));
-              if (articleText) modelInput = articleText;
+          for (const item of rawItems) {
+            const title = item.title;
+            const link = item.link;
+            const contentSnippet = item.contentSnippet;
+            const pubDate = item.pubDate;
+
+            let coreView: string;
+            let aiGenerated: boolean;
+
+            if (isTitleOnlyContent(title, contentSnippet)) {
+              coreView = titleOnlyCoreView(title);
+              aiGenerated = false;
+            } else {
+              let modelInput = contentSnippet;
+              if (
+                process.env.DEEPSEEK_API_KEY &&
+                isSnippetTooShort(contentSnippet) &&
+                canFetchArticle(link)
+              ) {
+                const articleText = await withArticleFetchSlot(() => fetchArticleText(link));
+                if (articleText) modelInput = articleText;
+              }
+
+              const aiView = await generateCoreViewWithDeepSeek(title, modelInput);
+              coreView =
+                aiView || extractCoreViewLocal(title, cleanSnippet(modelInput) || contentSnippet);
+              aiGenerated = !!aiView;
             }
-
-            const aiView = await generateCoreViewWithDeepSeek(title, modelInput);
 
             const row: FeedItem = {
               source_id: source.id,
@@ -161,8 +218,8 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
               link,
               pub_date: pubDate,
               content_snippet: contentSnippet,
-              core_view: aiView || extractCoreViewLocal(title, cleanSnippet(modelInput) || contentSnippet),
-              ai_generated: !!aiView,
+              core_view: coreView,
+              ai_generated: aiGenerated,
               category: source.category,
               language: source.language,
             };
