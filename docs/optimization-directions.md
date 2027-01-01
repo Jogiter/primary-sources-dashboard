@@ -4,7 +4,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-27（第一批入库规则已落地，首页分组未改）
+最后更新：2027-01-01（严默认首页、今日精选、入库第三批精简版）
 
 ## 已选定的首页形态
 

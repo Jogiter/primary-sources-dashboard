@@ -2,7 +2,7 @@
 
 仓库：https://github.com/Jogiter/primary-sources-dashboard  
 线上地址：https://primary-sources-dashboard.vercel.app  
-最后更新：2026-12-27（第一批入库过滤与每源 6 条）
+最后更新：2027-01-01（严默认首页 + 入库去重 + ingest_runs）
 
 ## 项目概述
 
@@ -37,7 +37,10 @@
 - [x] **短摘要再抓原文**：cron 在摘要过短且已配置 `DEEPSEEK_API_KEY` 时调用 `fetchArticleText()`，并发上限 3；无 Key 或失败时仍走本地降级
 - [x] **登录后默认订阅流**：已保存 `subscribedCategories` 时，首页默认只显示这些方向；未登录仍可阅读全部
 - [x] **第一批入库质量**：`lib/ingest.ts` 在写入前丢掉占位标题、体育比分、天气出行、地方转载、剧评和生活方式稿；每源按发布时间取 6 条；`news.google.com` 链接不抓原文；标题型条目的核心观点改用标题。旧的 5 天库存要等过期或下次 cron 写入后才会变化
-- [x] **第二批换源（Anthropic + Reuters）**：Anthropic 改为 `lib/anthropic-feed.ts` 抓取官网列表直链；Reuters 默认 Google News `reuters.com/world`，可选 `RSSHUB_BASE_URL` 走自建 RSSHub。占位标题规则覆盖 `- Financial Times` 等 Google News 格式。第三批去重尚未做
+- [x] **第二批换源（Anthropic + Reuters）**：Anthropic 改为 `lib/anthropic-feed.ts` 抓取官网列表直链；Reuters 默认 Google News `reuters.com/world`，可选 `RSSHUB_BASE_URL` 走自建 RSSHub。占位标题规则覆盖 `- Financial Times` 等 Google News 格式
+- [x] **第三批入库（精简）**：标题规范化去重（72h、优先 Reuters/AP）；agency stub 拦截；Google News 标题型且无 AI 的不写入；`lib/dedup.ts`、`lib/feed-quality.ts`
+- [x] **严默认首页**：「值得看」/「全部条目」；今日精选；屏蔽来源；每方向最多 20 条；展开/收起；信源状态折叠
+- [x] **Cron 可观测**：`fetch-feeds` 等待入库结束并返回 `inserted`；`ingest_runs` 表（见 `docs/create-ingest-runs.sql`）
 
 ## 待办事项
 
@@ -50,7 +53,8 @@
   - 相关文件：`.github/workflows/fetch-feeds.yml`、`docs/create-feed-items.sql`
 
 - [ ] **在 Supabase 执行表创建 SQL**
-  - 在 Supabase SQL Editor 运行 `docs/create-feed-items.sql`
+  - 在 Supabase SQL Editor 运行 `docs/create-feed-items.sql`（若尚未执行）
+  - 运行 `docs/create-ingest-runs.sql` 以启用「上次入库」与 cron 历史
   - 确认 `feed_items` 表已建立（含唯一约束与索引）
 
 - [x] **真实 RSS / 数据抓取管道**

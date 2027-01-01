@@ -236,6 +236,11 @@ md-card {
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.5rem;
+  min-width: 0;
+}
+
+.card-headline-actions {
+  flex-shrink: 0;
 }
 
 .core-view {
@@ -250,6 +255,10 @@ md-card {
 .card-title {
   font-weight: 500;
   font-size: 0.95rem;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-title-secondary {
@@ -304,4 +313,28 @@ md-card {
 
 .expand-row {
   margin-top: 0.75rem;
+}
+
+.btn-small {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.btn-inline {
+  background: none;
+  border: none;
+  color: var(--md-sys-color-primary);
+  cursor: pointer;
+  font-size: inherit;
+  margin-left: 0.35rem;
+  text-decoration: underline;
+}
+
+.source-health-block {
+  margin: 0.35rem 0 0;
+}
+
+.digest-section {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }

@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import Parser from 'rss-parser';
 import { cleanSnippet, isSnippetTooShort } from '@/lib/briefing';
 import {
@@ -7,7 +7,13 @@ import {
   selectIngestItems,
   titleOnlyCoreView,
 } from '@/lib/ingest';
+import {
+  rememberTitle,
+  shouldSkipAsDuplicate,
+} from '@/lib/dedup';
+import { shouldSkipIngestWrite } from '@/lib/feed-quality';
 import { fetchAnthropicNewsItems } from '@/lib/anthropic-feed';
+import { recordIngestRun } from '@/lib/ingest-runs';
 import { resolveSourceRssUrl } from '@/lib/source-rss';
 import { sources } from '@/lib/sources';
 
@@ -123,11 +129,38 @@ async function generateCoreViewWithDeepSeek(title: string, content: string): Pro
   }
 }
 
-export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources: number }> {
+export interface FetchAndStoreResult {
+  inserted: number;
+  sources: number;
+  durationMs: number;
+  error?: string;
+}
+
+async function loadRecentTitleOwners(supabase: SupabaseClient): Promise<Map<string, string>> {
+  const since = new Date();
+  since.setHours(since.getHours() - 72);
+  const { data } = await supabase
+    .from('feed_items')
+    .select('title, source_id')
+    .gte('pub_date', since.toISOString())
+    .limit(2000);
+
+  const map = new Map<string, string>();
+  const rows = (data ?? []) as Array<{ title: string | null; source_id: string | null }>;
+  for (const row of rows) {
+    if (row.title && row.source_id) {
+      rememberTitle(row.title, row.source_id, map);
+    }
+  }
+  return map;
+}
+
+export async function fetchAndStoreFeeds(): Promise<FetchAndStoreResult> {
+  const startedAt = new Date();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabaseUrl) {
     console.warn('Supabase URL not configured, skipping feed storage');
-    return { inserted: 0, sources: 0 };
+    return { inserted: 0, sources: 0, durationMs: 0 };
   }
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -137,9 +170,18 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
     (s) => s.feedType === 'anthropic-html' || !!resolveSourceRssUrl(s)
   );
   let inserted = 0;
+  let runError: string | undefined;
 
-  // Process sources in parallel with limited concurrency
+  let titleOwners: Map<string, string>;
+  try {
+    titleOwners = await loadRecentTitleOwners(supabase);
+  } catch (err) {
+    console.warn('Title dedup prefetch failed:', err);
+    titleOwners = new Map();
+  }
+
   const concurrency = 4;
+  try {
   for (let i = 0; i < sourcesWithRss.length; i += concurrency) {
     const batch = sourcesWithRss.slice(i, i + concurrency);
     await Promise.all(
@@ -189,6 +231,10 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
             const contentSnippet = item.contentSnippet;
             const pubDate = item.pubDate;
 
+            if (shouldSkipAsDuplicate(title, source.id, titleOwners)) {
+              continue;
+            }
+
             let coreView: string;
             let aiGenerated: boolean;
 
@@ -212,6 +258,10 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
               aiGenerated = !!aiView;
             }
 
+            if (shouldSkipIngestWrite({ title, snippet: contentSnippet, link, aiGenerated })) {
+              continue;
+            }
+
             const row: FeedItem = {
               source_id: source.id,
               title,
@@ -225,7 +275,10 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
             };
 
             const { error } = await supabase.from('feed_items').upsert(row, { onConflict: 'link' });
-            if (!error) inserted++;
+            if (!error) {
+              inserted++;
+              rememberTitle(title, source.id, titleOwners);
+            }
           }
         } catch (err) {
           console.error(`Fetch failed for ${source.name}:`, err);
@@ -233,8 +286,23 @@ export async function fetchAndStoreFeeds(): Promise<{ inserted: number; sources:
       })
     );
   }
+  } catch (err) {
+    runError = err instanceof Error ? err.message : String(err);
+    console.error('fetchAndStoreFeeds failed:', err);
+  }
 
-  return { inserted, sources: sourcesWithRss.length };
+  const finishedAt = new Date();
+  const durationMs = finishedAt.getTime() - startedAt.getTime();
+  await recordIngestRun({
+    startedAt,
+    finishedAt,
+    inserted,
+    sourcesAttempted: sourcesWithRss.length,
+    durationMs,
+    error: runError,
+  });
+
+  return { inserted, sources: sourcesWithRss.length, durationMs, error: runError };
 }
 
 export async function cleanupOldItems(): Promise<{ deleted: number }> {

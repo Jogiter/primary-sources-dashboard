@@ -18,9 +18,10 @@ Favorite sources lets a reader star a source, see every card from that source ma
 
 Preconditions:
 
-- Home is loaded with at least one card.
+- Home is loaded with at least one card that exposes `收藏来源` (star on the card headline, distinct from per-card `屏蔽来源`).
 - `localStorage['source-favorites']` is empty or known. Record the starting value with `control-dashboard browser -- eval "localStorage.getItem('source-favorites')"`.
 
+- **Ensure cards.** After load, run `control-dashboard browser -- wait --text "今日精选"` or `数据截至`. If `收藏来源` is missing, click `全部条目` and category chip `全部` so digest or section cards render.
 - **Star a source.** Choose the first `收藏来源` button. Run `control-dashboard browser -- find role button click --name "收藏来源"`. That control's accessible name becomes `取消收藏来源`.
 - **Source-wide mark.** Run `control-dashboard browser -- snapshot -i`. Every card from the same source now shows `取消收藏来源`.
 - **Filter favorites.** Choose `收藏筛选`. Run `control-dashboard browser -- find role button click --name "收藏筛选"`. The button name becomes `只看收藏来源`, and every remaining card is starred.

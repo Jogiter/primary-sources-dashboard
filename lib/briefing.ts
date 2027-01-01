@@ -8,6 +8,7 @@ export const CATEGORY_ORDER = [
 
 export const DEFAULT_VISIBLE_COUNT = 4;
 export const SHORT_SNIPPET_CHARS = 100;
+export const MAX_SECTION_ITEMS = 20;
 
 export interface FeedItem {
   title: string;
@@ -113,7 +114,8 @@ export function orderedCategories(categories: Iterable<string>): string[] {
 export function groupByCategory(
   items: FeedItem[],
   expandedCategories: ReadonlySet<string>,
-  defaultVisibleCount = DEFAULT_VISIBLE_COUNT
+  defaultVisibleCount = DEFAULT_VISIBLE_COUNT,
+  maxSectionItems = MAX_SECTION_ITEMS
 ): CategorySection[] {
   const buckets = new Map<string, FeedItem[]>();
   for (const item of items) {
@@ -123,12 +125,14 @@ export function groupByCategory(
   }
 
   return orderedCategories(buckets.keys()).map((category) => {
-    const sectionItems = buckets.get(category) || [];
+    const sectionItems = (buckets.get(category) || []).slice(0, maxSectionItems);
     const expanded = expandedCategories.has(category);
     return {
       category,
       items: sectionItems,
-      visibleCount: expanded ? sectionItems.length : Math.min(defaultVisibleCount, sectionItems.length),
+      visibleCount: expanded
+        ? sectionItems.length
+        : Math.min(defaultVisibleCount, sectionItems.length),
     };
   });
 }

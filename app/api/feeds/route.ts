@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { DISPLAY_LIMIT } from '@/lib/feed-quality';
+import { fetchLastIngestRun } from '@/lib/ingest-runs';
 import { sources } from '@/lib/sources';
 
 export const revalidate = 60;
@@ -32,7 +34,7 @@ export async function GET() {
     .select('*')
     .gte('pub_date', cutoff.toISOString())
     .order('pub_date', { ascending: false })
-    .limit(500);
+    .limit(DISPLAY_LIMIT);
 
   if (error) {
     console.error('DB read failed:', error);
@@ -55,11 +57,15 @@ export async function GET() {
     };
   });
 
+  const lastIngest = await fetchLastIngestRun();
+
   return NextResponse.json({
     items,
     count: items.length,
+    displayLimit: DISPLAY_LIMIT,
     fetchedAt: new Date().toISOString(),
     sourcesAttempted: new Set(items.map((i) => i.sourceId)).size,
     aiEnabled: !!process.env.DEEPSEEK_API_KEY,
+    lastIngest,
   });
 }

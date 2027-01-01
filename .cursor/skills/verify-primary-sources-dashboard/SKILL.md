@@ -53,14 +53,16 @@ Harness: `agent-browser` through `control-dashboard browser`. Prefer accessible 
 - heading `一手信源仪表盘`
 - searchbox `搜索新闻`
 - buttons `全部`, `AI一手`, `中国官方`, `国际通讯社`, `投资市场`, `科技开发者`
+- buttons `值得看` / `全部条目`
 - buttons `收藏筛选` / `只看收藏来源`
-- button `收藏来源` / `取消收藏来源`
+- button `收藏来源` / `取消收藏来源` (star on card headline; not `屏蔽来源`)
+- button `屏蔽来源` per card (separate from favorites)
 - button `邮箱登录`, textbox `输入邮箱`, buttons `发送魔法链接` / `取消`
 - link `阅读原文`
 
 ```bash
 .cursor/skills/verify-primary-sources-dashboard/scripts/control-dashboard browser -- open http://127.0.0.1:3010/
-.cursor/skills/verify-primary-sources-dashboard/scripts/control-dashboard browser -- wait --text "已更新"
+.cursor/skills/verify-primary-sources-dashboard/scripts/control-dashboard browser -- wait --text "数据截至"
 .cursor/skills/verify-primary-sources-dashboard/scripts/control-dashboard browser -- snapshot -i
 ```
 
@@ -76,7 +78,7 @@ Proof standard:
 
 - Exercise the reader path in the browser, not internal React state.
 - Capture the action and the resulting state.
-- For feeds, also record `/api/feeds` `count` as a side-effect check that the UI is not rendering a stale empty shell.
+- For feeds, also record `/api/feeds` `count` and optional `lastIngest` as a side-effect check that the UI is not rendering a stale empty shell.
 - Favorites proof includes `localStorage['source-favorites']`.
 - Original-link proof includes the inner `md-text-button` anchor `href` and `target=_blank`.
 - Mocks are not used. Supabase and RSS data are production boundaries already configured in `.env.local`.

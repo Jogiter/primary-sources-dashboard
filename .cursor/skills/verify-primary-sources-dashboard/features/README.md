@@ -18,7 +18,8 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Treat every command as literal.
 - Run browser actions through `control-dashboard browser -- …`.
 - After a mutation such as favoriting a source, restore `localStorage['source-favorites']` during cleanup of that journey. Do not remove proof artifacts.
-- Wait for `已更新` or `没有匹配的新闻条目`. Do not use a fixed sleep as the ready signal.
+- Wait for `数据截至`, `今日精选`, or `没有匹配的新闻条目`. Do not use a fixed sleep as the ready signal.
+- Default homepage mode is `值得看`. Use `全部条目` when a journey needs title-only or low-score cards from the API payload.
 
 ## Proof and skip reporting
 

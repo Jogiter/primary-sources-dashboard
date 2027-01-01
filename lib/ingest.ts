@@ -62,6 +62,14 @@ export const BLOCK_RULES: BlockRule[] = [
       (item.sourceId === 'ft' || item.sourceId === 'cnbc') &&
       /\b(?:TV review|recipe|dating|lifestyle|profile|Twixtmas|countryside)\b|剧评/i.test(item.title),
   },
+  {
+    id: 'agency-topic-stub',
+    match: (item) => {
+      const t = item.title.trim();
+      if (t.length > 72) return false;
+      return /\s-\s(?:AP News|Associated Press|Reuters|Financial Times|BBC News)$/i.test(t);
+    },
+  },
 ];
 
 export function isBlockedItem(item: IngestCandidate): boolean {
